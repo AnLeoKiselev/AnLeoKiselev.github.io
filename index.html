@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anatolii Kiselev — Product Builder Portfolio</title>
+<meta name="description" content="Portfolio of Anatolii Kiselev: products shipped at Sber, Gazprombank and Mercuryo, and what I build now with AI agents.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="id">
+    <div class="mark">AK</div>
+    <div>
+      <h1>Anatolii Kiselev</h1>
+      <p class="sub">Product builder · payments and apps · Italy, CET, remote</p>
+    </div>
+  </div>
+  <p class="lead">Product owner at Sber and Gazprombank, then payments delivery in fintech. Today I decide what to build and AI agents write the code.</p>
+  <nav class="links">
+    <a href="mailto:anleokiselev@gmail.com">anleokiselev@gmail.com</a>
+    <a href="https://www.linkedin.com/in/anatoliy-kiselev/">LinkedIn</a>
+    <a href="https://github.com/AnLeoKiselev">GitHub</a>
+  </nav>
+</header>
+
+<div class="tabs" role="tablist">
+  <button role="tab" id="t-ai" aria-controls="ai" data-tab="ai">Building with AI</button>
+  <button role="tab" id="t-exp" aria-controls="experience" data-tab="experience">Products I shipped</button>
+</div>
+
+<main>
+
+<section id="ai" role="tabpanel" aria-labelledby="t-ai">
+
+  <article class="card dark">
+    <p class="kicker">Internal tool at Mercuryo · built with AI agents</p>
+    <h2>Planning dashboard on Jira and HR data</h2>
+    <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/SHE8iBlzoiU" title="Dashboard demo" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+    <ul>
+      <li>Syncs Jira and the HR system: sprint auto-planning, dev and QA capacity, release risks, an LLM advisor</li>
+      <li>Used by my team and other units; planning time down about 30%</li>
+      <li>Demo above runs on synthetic data</li>
+    </ul>
+    <a class="zoom" href="img/dashboard-roadmap.jpg"><img src="img/dashboard-roadmap.jpg" alt="Roadmap screen: vacations from the HR system, epics on a timeline, release and hotfix markers" loading="lazy"></a>
+  </article>
+
+  <article class="card">
+    <p class="kicker">Automation</p>
+    <h2>Job-search agent on Claude</h2>
+    <ul>
+      <li>Sweeps hh.ru, getmatch, Telegram channels, LinkedIn, company career pages, Gmail alerts and web search, on demand</li>
+      <li>Filters with scripts, records into a tracker where formulas calculate the score, then checks that everything found is recorded</li>
+      <li>Guard rails: it never applies or messages anyone for me and stops at a captcha</li>
+    </ul>
+  </article>
+
+  <h3 class="group">Prototypes, November 2026</h3>
+  <p class="note">Training products in Russian with synthetic or test data, no real users yet. I set the tasks, choose and accept; agents write the code.</p>
+  <div class="grid">
+    <a class="tile" href="https://anleokiselev.github.io/food-delivery/"><b>Food Delivery</b><span>Mobile web app from catalogue to order, seven-step funnel, checkout A/B test, Amplitude</span></a>
+    <a class="tile" href="https://anleokiselev.github.io/wallet-prototype/"><b>Wallet “Kasanie”</b><span>Adding a test card, one-time code, tokenisation, NFC payment, errors and blocks</span></a>
+    <a class="tile" href="https://anleokiselev.github.io/food-delivery/simulator/"><b>Business Simulator</b><span>Up to 10,000 users over 90 days: segments, experiments, incidents, unit economics</span></a>
+    <a class="tile" href="https://anleokiselev.github.io/food-delivery/pm-analytics/"><b>PM Analytics</b><span>Own engine for funnels, retention and A/B reports; matches Amplitude on all 7 funnel steps of a reference set</span></a>
+  </div>
+  <p class="note">Code: <a href="https://github.com/AnLeoKiselev/food-delivery">food-delivery</a> (simulator, analytics engine, automated tests, GitHub Actions) · <a href="https://github.com/AnLeoKiselev/wallet-prototype">wallet-prototype</a></p>
+
+</section>
+
+<section id="experience" role="tabpanel" aria-labelledby="t-exp">
+
+  <article class="card">
+    <p class="kicker">Gazprombank · Product Owner · 2022–2023</p>
+    <h2>Gazprom Pay — NFC mobile wallet</h2>
+    <a class="zoom" href="img/gazprom-pay.jpg"><img src="img/gazprom-pay.jpg" alt="Gazprom Pay screens: onboarding, contactless payment, card list, payment success" loading="lazy"></a>
+    <ul>
+      <li>Vendor tender for development and design, then team hiring</li>
+      <li>Business requirements for every user flow, including edge cases; MVP scope: core payments first</li>
+      <li>NFC in production 12 months after development started, although the payment system’s SDK arrived about 6 months late</li>
+      <li>Pilot with about 30 people, published to Google Play, RuStore and AppGallery; store reviews fed the backlog, offline payment came from them</li>
+      <li>Service today: 3.3M users, payments ×1.9 year over year (bank data, H1 2025 vs H1 2024)</li>
+    </ul>
+  </article>
+
+  <article class="card">
+    <p class="kicker">Sber · Product Owner · 2019–2022</p>
+    <h2>Sber ID for business: partner onboarding from 1 month to 1 day</h2>
+    <p>Before: certificates through DevOps, keys by hand, emails and a paper contract. I designed self-service onboarding inside Sber Business Online, where merchants already had their company, e-signature and money.</p>
+    <div class="shots">
+      <figure><a class="zoom" href="img/sberid-b2b-portal.jpg"><img src="img/sberid-b2b-portal.jpg" alt="Sber ID section in Sber Business Online" loading="lazy"></a><figcaption>Connection in Sber Business Online</figcaption></figure>
+      <figure><a class="zoom" href="img/sberid-b2b-onboarding.jpg"><img src="img/sberid-b2b-onboarding.jpg" alt="Partner connection form and test environment settings" loading="lazy"></a><figcaption>Connection form and test access</figcaption></figure>
+      <figure><a class="zoom" href="img/sberid-landing.jpg"><img src="img/sberid-landing.jpg" alt="Sber ID landing page for partners with SDKs" loading="lazy"></a><figcaption>Partner landing and developer portal</figcaption></figure>
+      <figure><a class="zoom" href="img/sberid-cms-modules.jpg"><img src="img/sberid-cms-modules.jpg" alt="Ready-made CMS module settings" loading="lazy"></a><figcaption>Ready modules for 5 CMS: 0 lines of code</figcaption></figure>
+      <figure><a class="zoom" href="img/sberid-sdk.jpg"><img src="img/sberid-sdk.jpg" alt="Sber ID SDK in Android Studio" loading="lazy"></a><figcaption>SDKs with ready code</figcaption></figure>
+      <figure><a class="zoom" href="img/sberid-sandbox.jpg"><img src="img/sberid-sandbox.jpg" alt="Sandbox API collection in Postman" loading="lazy"></a><figcaption>Sandbox and Postman collections</figcaption></figure>
+    </div>
+    <ul>
+      <li>Online contract with e-signature together with lawyers, sandbox, SDKs, modules for 5 CMS</li>
+      <li>83 companies connected by the end of 2021</li>
+    </ul>
+  </article>
+
+  <article class="card">
+    <p class="kicker">Sber · Product Owner</p>
+    <h2>Cash withdrawal by QR code</h2>
+    <a class="zoom" href="img/qr-cash.jpg"><img src="img/qr-cash.jpg" alt="Flow: scan a QR code on the ATM in the Sber app and take cash" loading="lazy"></a>
+    <ul>
+      <li>For people without a card or an NFC phone: scan a code on the ATM in the app</li>
+      <li>Prototype with designers, all edge cases; pilot on one ATM, then rollout to 23,000+ ATMs</li>
+    </ul>
+  </article>
+
+  <article class="card">
+    <p class="kicker">Sber · Plati QR</p>
+    <h2>Payment by QR code with any phone camera</h2>
+    <a class="zoom" href="img/pay-qr.jpg"><img src="img/pay-qr.jpg" alt="Plati QR: sticker or terminal screen, scan, pay, merchant gets the money" loading="lazy"></a>
+    <ul>
+      <li>Connected other banks to Sber’s QR payment network, led negotiations with partner banks</li>
+      <li>Ran interbank reconciliations and reporting</li>
+    </ul>
+  </article>
+
+  <article class="card">
+    <p class="kicker">Sber · Customer Journey Expert · 2016–2019</p>
+    <h2>Sber ID — one account across the Sber ecosystem</h2>
+    <a class="zoom" href="img/sber-id.jpg"><img src="img/sber-id.jpg" alt="Sber ID sign-in flow on a partner app" loading="lazy"></a>
+    <p>Part of the team that launched Sber ID and SberPay; services with the state portal Gosuslugi in Sberbank Online.</p>
+  </article>
+
+  <article class="card">
+    <p class="kicker">Mercuryo · Product Delivery Manager, fiat payments · since 2024</p>
+    <h2>Payments in a crypto on/off-ramp</h2>
+    <ul>
+      <li>10+ payment providers and 20+ methods across 10 markets, 160+ releases</li>
+      <li>Native Apple Pay and Google Pay for 10+ partner wallets; Revolut Pay, the method with the highest acceptance rate</li>
+      <li>Payment UX in the app and widget, release regulation, alerts on every payment method</li>
+    </ul>
+  </article>
+
+  <p class="note">Sber and Gazprombank screens are from services in public operation; test data in the forms.</p>
+</section>
+
+</main>
+<footer>© 2026 Anatolii Kiselev</footer>
+</div>
+<script>
+const tabs=[...document.querySelectorAll('[data-tab]')];
+function show(id){if(!document.getElementById(id))id='ai';tabs.forEach(t=>{const on=t.dataset.tab===id;t.setAttribute('aria-selected',on);document.getElementById(t.dataset.tab).hidden=!on});}
+tabs.forEach(t=>t.addEventListener('click',()=>{history.replaceState(null,'','#'+t.dataset.tab);show(t.dataset.tab);}));
+show(location.hash.slice(1));
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+</script>
+</body>
+</html>
