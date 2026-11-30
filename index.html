@@ -74,7 +74,13 @@
   <article class="card">
     <p class="kicker">Gazprombank · Product Owner · 2022–2023</p>
     <h2>Gazprom Pay — NFC mobile wallet</h2>
-    <a class="zoom" href="img/gazprom-pay.jpg"><img src="img/gazprom-pay.jpg" alt="Gazprom Pay screens: onboarding, contactless payment, card list, payment success" loading="lazy"></a>
+    <a class="zoom" href="img/gazprom-pay-hero.jpg"><img src="img/gazprom-pay-hero.jpg" alt="Gazprom Pay main screen with cards of different banks" loading="lazy"></a>
+    <div class="shots">
+      <figure><a class="zoom" href="img/gazprom-pay-nfc-connect.jpg"><img src="img/gazprom-pay-nfc-connect.jpg" alt="Connecting contactless payment with a one-time code and the block after wrong attempts" loading="lazy"></a><figcaption>Connecting contactless payment, edge case: blocked after wrong codes</figcaption></figure>
+      <figure><a class="zoom" href="img/gazprom-pay-no-nfc.jpg"><img src="img/gazprom-pay-no-nfc.jpg" alt="Flow for phones without NFC: online payments only" loading="lazy"></a><figcaption>Edge case: phone without NFC, online payments only</figcaption></figure>
+      <figure><a class="zoom" href="img/gazprom-pay-roadmap.jpg"><img src="img/gazprom-pay-roadmap.jpg" alt="Roadmap April to September 2022: requirements, design, Android release, NFC payment" loading="lazy"></a><figcaption>Roadmap, Q2–Q3 2022</figcaption></figure>
+    </div>
+    <p class="note">Design by red_mad_robot, the agency I selected by tender. Images from <a href="https://workspace.ru/cases/gazprom-pay-kak-my-sproektirovali-prilozhenie-dlya-beskontaktnoy-oplaty/">their case study</a>.</p>
     <ul>
       <li>Vendor tender for development and design, then team hiring</li>
       <li>Business requirements for every user flow, including edge cases; MVP scope: core payments first</li>
@@ -145,12 +151,32 @@
 </main>
 <footer>© 2026 Anatolii Kiselev</footer>
 </div>
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer" hidden>
+  <button class="close" aria-label="Close">×</button>
+  <button class="nav prev" aria-label="Previous image">‹</button>
+  <div class="stage"><img alt=""></div>
+  <button class="nav next" aria-label="Next image">›</button>
+  <p></p>
+</div>
 <script>
 const tabs=[...document.querySelectorAll('[data-tab]')];
 function show(id){if(!document.getElementById(id))id='ai';tabs.forEach(t=>{const on=t.dataset.tab===id;t.setAttribute('aria-selected',on);document.getElementById(t.dataset.tab).hidden=!on});}
 tabs.forEach(t=>t.addEventListener('click',()=>{history.replaceState(null,'','#'+t.dataset.tab);show(t.dataset.tab);}));
 show(location.hash.slice(1));
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+const lb=document.getElementById('lightbox'),lbImg=lb.querySelector('img'),lbCap=lb.querySelector('p');
+let group=[],idx=0,lastFocus=null;
+function render(){const a=group[idx];lbImg.src=a.getAttribute('href');lbImg.alt=a.querySelector('img').alt;lbCap.textContent=a.querySelector('img').alt+(group.length>1?'  ·  '+(idx+1)+' / '+group.length:'');lb.querySelectorAll('.nav').forEach(b=>b.hidden=group.length<2);}
+function openLb(a){const card=a.closest('.card');group=[...card.querySelectorAll('a.zoom')];idx=group.indexOf(a);lastFocus=a;render();lb.hidden=false;document.body.style.overflow='hidden';lb.querySelector('.close').focus();}
+function closeLb(){lb.hidden=true;lbImg.src='';document.body.style.overflow='';lastFocus&&lastFocus.focus();}
+function step(d){idx=(idx+d+group.length)%group.length;render();}
+document.querySelectorAll('a.zoom').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();openLb(a);}));
+lb.querySelector('.close').addEventListener('click',closeLb);
+lb.querySelector('.prev').addEventListener('click',()=>step(-1));
+lb.querySelector('.next').addEventListener('click',()=>step(1));
+lb.addEventListener('click',e=>{if(e.target===lb||e.target.classList.contains('stage'))closeLb();});
+document.addEventListener('keydown',e=>{if(lb.hidden)return;if(e.key==='Escape')closeLb();if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);});
 </script>
 </body>
 </html>
