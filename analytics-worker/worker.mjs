@@ -75,14 +75,16 @@ export class Visit {
       return current;
     });
     if (!event) return;
-    if (!/^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/]+$/.test(this.env.SLACK_WEBHOOK || "")) return;
+    if (!this.env.EMAIL?.send || !this.env.ALERT_FROM || !this.env.ALERT_TO) return;
     const text = "PORTFOLIO_VISIT v1 " + JSON.stringify({
       event_id:crypto.randomUUID(), time:new Date(event.minute).toISOString(),
       source:event.source, projects:event.projects.filter(p => p !== "home")
     });
     try {
-      await fetch(this.env.SLACK_WEBHOOK, {method:"POST",redirect:"error",signal:AbortSignal.timeout(8000),
-        headers:{"content-type":"application/json"},body:JSON.stringify({text,unfurl_links:false,unfurl_media:false})});
-    } catch { /* No request details in logs; delivery is at most once. */ }
+      await this.env.EMAIL.send({
+        from:this.env.ALERT_FROM, to:this.env.ALERT_TO,
+        subject:"[Portfolio Visit] v1", text
+      });
+    } catch { /* Do not retry an ambiguous delivery or log visit data. */ }
   }
 }

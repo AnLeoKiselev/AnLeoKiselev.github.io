@@ -41,7 +41,7 @@ test("client: accepted visit sends only allowed data; reload and repeated case d
 });
 function runtime() {
   const records = new Map();
-  const env = {SITE_ORIGIN:origin,SLACK_WEBHOOK:"https://hooks.slack.com/services/TEST/TEST/TEST",INGRESS:{limit:async()=>({success:true})}};
+  const env = {SITE_ORIGIN:origin,ALERT_FROM:"visits@example.com",ALERT_TO:"owner@example.net",INGRESS:{limit:async()=>({success:true})}};
   env.VISITS = {idFromName:k=>k,get(k) {
     if (!records.has(k)) {
       let value, alarm;
@@ -66,9 +66,9 @@ test("worker: rejects forged origins and fields, strips known bots, honors rate 
   assert.equal((await r.send(valid)).status,429);
   assert.equal(r.records.size,0);
 });
-test("local client → worker → one webhook with projects and minute, no referrer or client ID",async t=>{
+test("local client → worker → one technical email with projects and minute, no referrer or client ID",async t=>{
   const a=client(), r=runtime(), deliveries=[];
-  t.mock.method(globalThis,"fetch",async (u,o)=>{deliveries.push({u,body:JSON.parse(o.body)});return new Response("ok");});
+  r.env.EMAIL={send:async m=>{deliveries.push(m);return {messageId:"mock"};}};
   a.click("Allow analytics");
   a.listeners.toggle({target:{tagName:"DETAILS",open:true,closest:()=>({id:"mercuryo"})}});
   a.listeners.toggle({target:{tagName:"DETAILS",open:true,closest:()=>({id:"mercuryo"})}});
@@ -82,7 +82,10 @@ test("local client → worker → one webhook with projects and minute, no refer
   assert.equal((await r.send(a.calls[1].body)).status,204);
   assert.deepEqual(v.peek(),{closed:true});
   assert.equal(deliveries.length,1);
-  const text=deliveries[0].body.text;
+  assert.equal(deliveries[0].from,"visits@example.com");
+  assert.equal(deliveries[0].to,"owner@example.net");
+  assert.equal(deliveries[0].subject,"[Portfolio Visit] v1");
+  const text=deliveries[0].text;
   const notice=JSON.parse(text.replace(/^PORTFOLIO_VISIT v1 /,""));
   assert.deepEqual(notice.projects,["mercuryo","sber-id-business"]);assert.equal(notice.source,"linkedin");
   assert.equal(new Date(notice.time).getUTCSeconds(),0);assert.ok(!text.includes(id));assert.ok(!text.includes(linked));
