@@ -75,16 +75,26 @@ export class Visit {
       return current;
     });
     if (!event) return;
-    if (!this.env.EMAIL?.send || !this.env.ALERT_FROM || !this.env.ALERT_TO) return;
-    const text = "PORTFOLIO_VISIT v1 " + JSON.stringify({
-      event_id:crypto.randomUUID(), time:new Date(event.minute).toISOString(),
-      source:event.source, projects:event.projects.filter(p => p !== "home")
-    });
+    const repo = this.env.RELAY_REPOSITORY || "";
+    const pr = this.env.RELAY_PR || "";
+    const token = this.env.RELAY_TOKEN;
+    // Refuse to post to the public portfolio repo, even if misconfigured.
+    if (!/^[A-Za-z0-9-]+\/portfolio-visit-relay$/i.test(repo) || !/^[1-9][0-9]{0,8}$/.test(pr) || !token) return;
     try {
-      await this.env.EMAIL.send({
-        from:this.env.ALERT_FROM, to:this.env.ALERT_TO,
-        subject:"[Portfolio Visit] v1", text
+      const headers = {authorization:"Bearer "+token, accept:"application/vnd.github+json",
+        "x-github-api-version":"2026-03-10","user-agent":"portfolio-visit-relay"};
+      // Fail closed on absence of an authoritative private flag, including after a visibility change.
+      const api = "https://api.github.com/repos/"+repo;
+      const response = await fetch(api,{headers,redirect:"error",signal:AbortSignal.timeout(6000)});
+      if (!response.ok) return;
+      const metadata = await response.json();
+      if (metadata.private !== true || metadata.full_name?.toLowerCase() !== repo.toLowerCase()) return;
+      const body = "PORTFOLIO_VISIT v1 " + JSON.stringify({
+        event_id:crypto.randomUUID(), time:new Date(event.minute).toISOString(),
+        source:event.source, projects:event.projects.filter(p => p !== "home")
       });
+      await fetch(api+"/issues/"+pr+"/comments",{method:"POST",redirect:"error",signal:AbortSignal.timeout(8000),
+        headers:{...headers,"content-type":"application/json"},body:JSON.stringify({body})});
     } catch { /* Do not retry an ambiguous delivery or log visit data. */ }
   }
 }

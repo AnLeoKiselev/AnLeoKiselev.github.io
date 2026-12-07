@@ -41,7 +41,7 @@ test("client: accepted visit sends only allowed data; reload and repeated case d
 });
 function runtime() {
   const records = new Map();
-  const env = {SITE_ORIGIN:origin,ALERT_FROM:"visits@example.com",ALERT_TO:"owner@example.net",INGRESS:{limit:async()=>({success:true})}};
+  const env = {SITE_ORIGIN:origin,RELAY_REPOSITORY:"test-user/portfolio-visit-relay",RELAY_PR:"1",RELAY_TOKEN:"mock-token",INGRESS:{limit:async()=>({success:true})}};
   env.VISITS = {idFromName:k=>k,get(k) {
     if (!records.has(k)) {
       let value, alarm;
@@ -66,9 +66,9 @@ test("worker: rejects forged origins and fields, strips known bots, honors rate 
   assert.equal((await r.send(valid)).status,429);
   assert.equal(r.records.size,0);
 });
-test("local client → worker → one technical email with projects and minute, no referrer or client ID",async t=>{
+test("local client → worker → one private GitHub comment with projects and minute, no referrer or client ID",async t=>{
   const a=client(), r=runtime(), deliveries=[];
-  r.env.EMAIL={send:async m=>{deliveries.push(m);return {messageId:"mock"};}};
+  t.mock.method(globalThis,"fetch",async (u,o)=>{if(!o.method) return Response.json({private:true,full_name:r.env.RELAY_REPOSITORY});deliveries.push({u,body:JSON.parse(o.body)});return new Response("ok");});
   a.click("Allow analytics");
   a.listeners.toggle({target:{tagName:"DETAILS",open:true,closest:()=>({id:"mercuryo"})}});
   a.listeners.toggle({target:{tagName:"DETAILS",open:true,closest:()=>({id:"mercuryo"})}});
@@ -82,10 +82,7 @@ test("local client → worker → one technical email with projects and minute, 
   assert.equal((await r.send(a.calls[1].body)).status,204);
   assert.deepEqual(v.peek(),{closed:true});
   assert.equal(deliveries.length,1);
-  assert.equal(deliveries[0].from,"visits@example.com");
-  assert.equal(deliveries[0].to,"owner@example.net");
-  assert.equal(deliveries[0].subject,"[Portfolio Visit] v1");
-  const text=deliveries[0].text;
+  const text=deliveries[0].body.body;
   const notice=JSON.parse(text.replace(/^PORTFOLIO_VISIT v1 /,""));
   assert.deepEqual(notice.projects,["mercuryo","sber-id-business"]);assert.equal(notice.source,"linkedin");
   assert.equal(new Date(notice.time).getUTCSeconds(),0);assert.ok(!text.includes(id));assert.ok(!text.includes(linked));
@@ -95,4 +92,14 @@ test("worker: withdrawal tombstone prevents delayed sends and re-creation",async
   const r=runtime(), id=randomUUID(), page={id,source:"direct",project:"home"};
   await r.send({id,cancel:true});await r.send(page);
   assert.deepEqual(r.records.get(id).peek(),{closed:true});
+});
+
+test("fail closed for public or wrong repositories",async t=>{
+  const r=runtime();
+  const calls=t.mock.method(globalThis,"fetch",async ()=>Response.json({private:false,full_name:r.env.RELAY_REPOSITORY}));
+  const id=randomUUID();await r.send({id,source:"direct",project:"home"});await r.records.get(id).alarm();
+  assert.equal(calls.mock.callCount(),1);
+  r.env.RELAY_REPOSITORY="test-user/test-user.github.io";
+  const second=randomUUID();await r.send({id:second,source:"direct",project:"home"});await r.records.get(second).alarm();
+  assert.equal(calls.mock.callCount(),1);
 });
