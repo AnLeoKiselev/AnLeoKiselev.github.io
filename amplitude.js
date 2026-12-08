@@ -3,7 +3,7 @@
  * The key is public by design (browser key). If it is emptied, nothing is loaded or sent.
  * No consent banner by design, so the setup keeps a small footprint:
  *  - identityStorage 'sessionStorage': no cookies; the visitor id lives only until the tab is closed;
- *  - trackingOptions.ipAddress false: the SDK does not send the IP address;
+ *  - trackingOptions.ipAddress true: the IP is sent so Amplitude can derive country and city;
  *  - autocapture: page views, sessions, referrer/UTM, file downloads; no click or form capture.
  */
 (function () {
@@ -15,7 +15,7 @@
   window.amplitude.init(AMPLITUDE_API_KEY, {
     serverZone: 'US',
     identityStorage: 'sessionStorage',
-    trackingOptions: { ipAddress: false },
+    trackingOptions: { ipAddress: true },
     autocapture: {
       pageViews: true,
       sessions: true,
