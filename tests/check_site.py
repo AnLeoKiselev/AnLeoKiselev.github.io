@@ -43,6 +43,7 @@ BANNED = ['160+', 'more than 160', 'более 160', '14.4%', '14,4%', '17.2%', 
 for f in PAGES:
     s = open(f'{ROOT}/{f}', encoding='utf-8').read()
     T(f'facts {f}', not [w for w in BANNED if w in s], [w for w in BANNED if w in s])
+    T(f'no local addresses {f}', not re.search(r'localhost|127\.0\.0\.1|file://', s))
     miss = [u for u in re.findall(r'(?:src|href)="/?((?:img|css|js|fonts)/[^"#?]+)"', s) if not os.path.exists(f'{ROOT}/{u}')]
     T(f'files {f}', not miss, miss[:3])
     if 'mercuryo' in f: T(f'mercuryo figures {f}', all(x in s for x in ('7.6 percentage points', '7,6 п.п.', '10,2 п.п.', '12.2026')))
@@ -79,6 +80,8 @@ with sync_playwright() as p:
                     path, _, frag = u[len(BASE):].partition('#'); path = path.split('?')[0]
                     path = path + 'index.html' if path == '' or path.endswith('/') else path
                     if not os.path.exists(f'{ROOT}/{path}') or (frag and path.endswith('.html') and f'id="{frag}"' not in open(f'{ROOT}/{path}', encoding='utf-8').read()): bad.append(u)
+                if f.endswith('index.html'):
+                    n = g.evaluate("[...document.querySelectorAll('.case-link')].filter(a=>a.href.startsWith(location.origin)&&a.href.includes('lang=en')).length"); T(f'case buttons lead to this site and keep the language {f}', n >= 4, n)
                 T(f'internal links and anchors {f}', not bad, bad[:3])
             g.context.close()
 
