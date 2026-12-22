@@ -1,0 +1,115 @@
+/* Pre-rendered 3D bodies with live screens. No WebGL: every angle of the devices was
+   path-traced in advance, and the HTML screen is mapped onto the glass with a homography. */
+(async () => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const lean = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''));
+  const scenes = [...document.querySelectorAll('[data-scene]')];
+  if (!scenes.length) return;
+  const META = window.SCENE_META;
+
+  // matrix3d that maps a w×h box onto four corners (tl, tr, br, bl), in pixels
+  function quad(w, h, p) {
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = p;
+    const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3;
+    const d = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / d, k = (dx1 * sy - sx * dy1) / d;
+    const m = [(x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w, 0, g / w, (x3 - x0 + k * x3) / h, (y3 - y0 + k * y3) / h, 0, k / h, 0, 0, 1, 0, x0, y0, 0, 1];
+    return `matrix3d(${m.map(v => +v.toFixed(8)).join(',')})`;
+  }
+  const place = (el, w, h, q, stage) => {
+    const W = stage.clientWidth, H = stage.clientHeight;
+    el.style.transform = quad(w, h, q.map(([x, y]) => [x * W / 100, y * H / 100]));
+    el.style.visibility = 'visible';
+  };
+  const box = (el, c) => { el.style.left = c[0] + '%'; el.style.top = c[1] + '%'; el.style.width = c[2] + '%'; el.style.height = c[3] + '%'; };
+
+  class Scene {
+    constructor(root) {
+      this.root = root; this.stage = root.querySelector('.stage'); this.tabs = [...root.querySelectorAll('[role=tab]')];
+      this.panels = [...root.querySelectorAll('.panel')]; this.n = this.tabs.length; this.cur = 0; this.timer = 0;
+      this.bodies = [...root.querySelectorAll('.body3d')].map(el => {
+        const m = META[el.dataset.body]; box(el, m.crop);
+        const screen = root.querySelector(`.screen[data-for="${el.dataset.body}"]`);
+        const b = { el, m, screen, w: +screen.dataset.w, h: +screen.dataset.h, frames: [el.querySelector('img')], at: +el.dataset.start || 0, rest: +el.dataset.start || 0, count: m.q.length };
+        b.frames[b.at] = b.frames[0]; if (b.at) delete b.frames[0];
+        return b;
+      });
+      this.tiles = [...root.querySelectorAll('.stage>.tile')];
+      this.tiles.forEach(t => { box(t, META.tiles[t.dataset.tile].box); t.addEventListener('click', () => this.pick(+t.dataset.go)); });
+      this.tabs.forEach((t, i) => t.addEventListener('click', () => this.pick(i)));
+      root.querySelector('[role=tablist]').addEventListener('keydown', e => {
+        const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key], at = Math.max(0, this.tabs.indexOf(e.target.closest('[role=tab]'))), j = e.key === 'Home' ? 0 : e.key === 'End' ? this.n - 1 : k ? (at + k + this.n) % this.n : -1;
+        if (j < 0) return; e.preventDefault(); this.pick(j); this.tabs[j].focus();
+      });
+      this.pauseBtn = root.querySelector('.pause'); this.paused = calm.matches; this.hold = false; this.seen = false;
+      this.pauseBtn.addEventListener('click', () => { this.paused = !this.paused; this.sync(); });
+      root.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { this.hold = true; this.sync(); } });
+      root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { this.hold = false; this.sync(); this.aim(0); } });
+      root.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) { this.hold = true; this.sync(); } });
+      root.addEventListener('focusout', () => { this.hold = false; this.sync(); });
+      let sx = null, sy = 0; this.stage.addEventListener('dragstart', e => e.preventDefault());
+      this.stage.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+      addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) this.pick((this.cur + (dx < 0 ? 1 : -1) + this.n) % this.n, dx < 0 ? 1 : -1); });
+      this.stage.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || calm.matches) return; const r = this.stage.getBoundingClientRect(); this.aim((e.clientX - r.left) / r.width * 2 - 1); });
+      new ResizeObserver(() => this.layout()).observe(this.stage);
+      new IntersectionObserver(e => { this.seen = e[0].isIntersecting; if (this.seen) this.wake(); this.sync(); }, { threshold: .3 }).observe(this.stage);
+      new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); this.load(); } }, { rootMargin: '500px' }).observe(this.stage);
+      this.lid = root.dataset.lid !== undefined && !calm.matches && !lean;
+      this.offset = 0; this.swing = 0; this.show(0, 1, true); this.layout();
+      calm.addEventListener('change', () => { this.paused = calm.matches; this.sync(); });
+    }
+    load() { // screens and the main picture of each layer
+      this.root.querySelectorAll('img[data-src]').forEach(i => { i.src = i.dataset.src; i.removeAttribute('data-src'); });
+      if (this.lid) { this.wake(); this.bodies[0].at = 0; this.scrollLid = () => this.openLid(); addEventListener('scroll', this.scrollLid, { passive: true }); this.openLid(); }
+    }
+    wake() { // the other angles, only when the scene is really on screen
+      if (this.awake || calm.matches || lean) return; this.awake = true;
+      this.bodies.forEach(b => { if (b.count < 2) return; const base = b.el.dataset.frames;
+        for (let i = 0; i < b.count; i++) if (!b.frames[i]) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = base.replace('#', i); im.onload = () => { b.frames[i] = im; b.el.append(im); if (this.lid) this.openLid(); }; } });
+    }
+    frame(b, i) { // nearest angle that has already loaded
+      let k = Math.max(0, Math.min(b.count - 1, Math.round(i))), s = 0;
+      while (!b.frames[k] && s < b.count) { s++; k = b.frames[k + s] ? k + s : b.frames[k - s] ? k - s : k; if (b.frames[k]) break; }
+      if (!b.frames[k]) return;
+      if (b.on !== b.frames[k]) { b.on && b.on.classList.remove('on'); b.on = b.frames[k]; b.on.classList.add('on'); }
+      b.at = k; if (b.screen) { place(b.screen, b.w, b.h, b.m.q[k], this.stage); b.screen.classList.add('ready'); }
+    }
+    layout() {
+      this.bodies.forEach(b => this.frame(b, b.at));
+      this.tiles.forEach(t => place(t.nextElementSibling, 200, 200, META.tiles[t.dataset.tile].q, this.stage));
+    }
+    openLid() {
+      const r = this.stage.getBoundingClientRect(), v = innerHeight, b = this.bodies[0], p = Math.max(0, Math.min(1, (v * .72 - r.top) / (v * .5)));
+      const e = p * p * (3 - 2 * p); this.frame(b, e * (b.count - 1)); b.screen.style.opacity = Math.max(0, Math.min(1, (e - .3) / .4));
+      if (p >= 1 && b.frames[b.count - 1]) { b.screen.style.opacity = 1; this.frame(b, b.count - 1); removeEventListener('scroll', this.scrollLid); this.lid = false; }
+    }
+    aim(x) { this.target = x * 1.6; this.run(); }
+    run() { if (this.raf || calm.matches || this.lid) return; const tick = () => {
+        this.offset += ((this.target || 0) - this.offset) * .09; let s = 0;
+        if (this.swingT) { const t = (performance.now() - this.swingT) / 950; if (t >= 1) this.swingT = 0; else s = Math.sin(Math.PI * (t * t * (3 - 2 * t))) * 4 * this.dir; }
+        const b = this.bodies.find(b => b.el.dataset.turn !== undefined); if (b) this.frame(b, b.rest + s + this.offset);
+        this.stage.querySelectorAll('[data-depth]').forEach(l => { l.style.transform = `translate3d(${(-(this.offset * +l.dataset.depth) - s * .25 * +l.dataset.depth).toFixed(2)}px,0,0)`; });
+        this.raf = this.swingT || Math.abs((this.target || 0) - this.offset) > .01 ? requestAnimationFrame(tick) : 0; };
+      this.raf = requestAnimationFrame(tick); }
+    pick(i, dir) { this.show(i, dir || (i > this.cur ? 1 : -1)); this.sync(true); }
+    show(i, dir, first) {
+      const prev = this.cur; this.cur = i;
+      this.tabs.forEach((t, k) => { t.setAttribute('aria-selected', k === i); t.tabIndex = k === i ? 0 : -1; });
+      this.panels.forEach((p, k) => { p.classList.toggle('on', k === i); p.toggleAttribute('inert', k !== i); });
+      this.tiles.forEach(t => t.classList.toggle('on', +t.dataset.go === i));
+      this.root.querySelectorAll('.screen').forEach(s => [...s.querySelectorAll('.scr')].forEach((c, k) => { c.classList.toggle('out', dir > 0 ? k === prev && k !== i : false); c.classList.toggle('on', k === i); }));
+      const t = this.tabs[i], l = t.parentElement; if (!first) l.scrollTo({ left: t.offsetLeft - (l.clientWidth - t.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+      if (!first && i !== prev) { this.dir = dir; this.swingT = performance.now(); this.run(); }
+    }
+    sync(restart) {
+      const go = this.seen && !this.paused && !this.hold && !calm.matches && !document.hidden;
+      this.pauseBtn.setAttribute('aria-pressed', this.paused);
+      if (go && this.timer && !restart) return;
+      clearTimeout(this.timer); this.timer = 0; this.root.classList.remove('playing');
+      if (!go) return; void this.root.offsetWidth; this.root.classList.add('playing');
+      this.timer = setTimeout(() => { this.timer = 0; this.show((this.cur + 1) % this.n, 1); this.sync(true); }, 6000);
+    }
+  }
+  const all = scenes.map(s => new Scene(s));
+  document.addEventListener('visibilitychange', () => all.forEach(s => s.sync()));
+  window.__scenes = all;
+})();
