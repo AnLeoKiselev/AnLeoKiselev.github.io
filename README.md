@@ -10,4 +10,10 @@ Amplitude is loaded on every page from `amplitude.js`. Put the project's browser
 
 ## 3D scenes
 
-`js/scenes.js` runs the scenes. There is no WebGL: the phone (9 angles) and the laptop (7 lid positions) are path-traced pictures in `img/3d`, and a live HTML screen is mapped onto the glass using the corner coordinates in `js/scene-meta.js`. To change a screen, replace a file in `img/screens` (phone 560×1212, laptop 1440×900). With reduced motion, one still picture per device is loaded and autoplay is off.
+This is a switchable showcase of screenshots, not running apps; the working demos are linked from the text.
+
+`js/scenes.js` runs the scenes. There is no WebGL: the phone (9 angles) and the laptop (7 lid positions) are path-traced pictures in `img/3d`, and an HTML layer with real screenshots is mapped onto the glass using the corner coordinates in `js/scene-meta.js`. To change a screen, replace a file in `img/screens` (phone 560×1212, laptop 1440×900). Without JavaScript, or if a script or device picture fails to load, each case shows a flat screenshot. With reduced motion, one still picture per device is loaded and autoplay is off.
+
+## Checks
+
+`python tests/check_site.py --browser chromium|webkit` runs every check and saves a log, screenshots and videos. On pull requests GitHub runs both browsers (`.github/workflows/site-checks.yml`).

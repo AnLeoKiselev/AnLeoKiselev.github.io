@@ -1,5 +1,6 @@
-/* Pre-rendered 3D bodies with live screens. No WebGL: every angle of the devices was
-   path-traced in advance, and the HTML screen is mapped onto the glass with a homography. */
+/* A switchable showcase, not running apps: screenshots change inside pre-rendered devices.
+   Every angle was path-traced in advance; an HTML layer is mapped onto the glass with a homography.
+   If anything here fails, the `js` class is removed and the page shows flat screenshots instead. */
 (async () => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const lean = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''));
@@ -40,31 +41,42 @@
         const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key], at = Math.max(0, this.tabs.indexOf(e.target.closest('[role=tab]'))), j = e.key === 'Home' ? 0 : e.key === 'End' ? this.n - 1 : k ? (at + k + this.n) % this.n : -1;
         if (j < 0) return; e.preventDefault(); this.pick(j); this.tabs[j].focus();
       });
-      this.pauseBtn = root.querySelector('.pause'); this.paused = calm.matches; this.hold = false; this.seen = false;
+      // `paused` is only what the visitor chose; the system motion setting is checked separately
+      this.pauseBtn = root.querySelector('.pause'); this.paused = false; this.hover = this.focus = false; this.seen = false;
       this.pauseBtn.addEventListener('click', () => { this.paused = !this.paused; this.sync(); });
-      root.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { this.hold = true; this.sync(); } });
-      root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { this.hold = false; this.sync(); this.aim(0); } });
-      root.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) { this.hold = true; this.sync(); } });
-      root.addEventListener('focusout', () => { this.hold = false; this.sync(); });
+      this.bodies.forEach(b => { const im = b.frames[b.rest], bad = () => root.classList.add('nopic'); im.addEventListener('error', bad); if (im.complete && !im.naturalWidth) bad(); });
+      root.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { this.hover = true; this.sync(); } });
+      root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { this.hover = false; this.sync(); this.aim(0); } });
+      root.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) { this.focus = true; this.sync(); } });
+      root.addEventListener('focusout', e => { if (root.contains(e.relatedTarget)) return; this.focus = false; this.sync(); });
       let sx = null, sy = 0; this.stage.addEventListener('dragstart', e => e.preventDefault());
       this.stage.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+      addEventListener('pointercancel', () => { sx = null; });
       addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) this.pick((this.cur + (dx < 0 ? 1 : -1) + this.n) % this.n, dx < 0 ? 1 : -1); });
       this.stage.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || calm.matches) return; const r = this.stage.getBoundingClientRect(); this.aim((e.clientX - r.left) / r.width * 2 - 1); });
       new ResizeObserver(() => this.layout()).observe(this.stage);
       new IntersectionObserver(e => { this.seen = e[0].isIntersecting; if (this.seen) this.wake(); this.sync(); }, { threshold: .3 }).observe(this.stage);
       new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); this.load(); } }, { rootMargin: '500px' }).observe(this.stage);
-      this.lid = root.dataset.lid !== undefined && !calm.matches && !lean;
+      this.lid = root.dataset.lid !== undefined && !calm.matches && !lean; this.scrollLid = () => this.openLid();
       this.offset = 0; this.swing = 0; this.show(0, 1, true); this.layout();
-      calm.addEventListener('change', () => { this.paused = calm.matches; this.sync(); });
+      calm.addEventListener('change', () => this.motion());
     }
-    load() { // screens and the main picture of each layer
-      this.root.querySelectorAll('img[data-src]').forEach(i => { i.src = i.dataset.src; i.removeAttribute('data-src'); });
-      if (this.lid) { this.wake(); this.bodies[0].at = 0; this.scrollLid = () => this.openLid(); addEventListener('scroll', this.scrollLid, { passive: true }); this.openLid(); }
+    load() { this.root.classList.add('near'); this.layout(); if (this.lid) { this.wake(); this.bodies[0].at = 0; addEventListener('scroll', this.scrollLid, { passive: true }); this.openLid(); } }
+    endLid() { // laptop fully open, no longer tied to scrolling
+      removeEventListener('scroll', this.scrollLid); if (!this.lid) return; this.lid = false;
+      const b = this.bodies[0]; b.screen.style.opacity = 1; this.frame(b, b.count - 1);
+    }
+    motion() { // the visitor switched "reduce motion" while the page is open
+      if (calm.matches) {
+        this.endLid(); cancelAnimationFrame(this.raf); this.raf = 0; this.swingT = 0; this.offset = this.target = 0;
+        this.bodies.forEach(b => this.frame(b, b.rest)); this.stage.querySelectorAll('[data-depth]').forEach(l => { l.style.transform = ''; });
+      } else if (this.seen) this.wake();
+      this.sync(true);
     }
     wake() { // the other angles, only when the scene is really on screen
       if (this.awake || calm.matches || lean) return; this.awake = true;
       this.bodies.forEach(b => { if (b.count < 2) return; const base = b.el.dataset.frames;
-        for (let i = 0; i < b.count; i++) if (!b.frames[i]) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = base.replace('#', i); im.onload = () => { b.frames[i] = im; b.el.append(im); if (this.lid) this.openLid(); }; } });
+        for (let i = 0; i < b.count; i++) if (!b.frames[i]) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = base.replace('#', i); im.onload = () => { if (b.frames[i]) return; b.frames[i] = im; b.el.append(im); if (this.lid) this.openLid(); }; } });
     }
     frame(b, i) { // nearest angle that has already loaded
       let k = Math.max(0, Math.min(b.count - 1, Math.round(i))), s = 0;
@@ -80,7 +92,7 @@
     openLid() {
       const r = this.stage.getBoundingClientRect(), v = innerHeight, b = this.bodies[0], p = Math.max(0, Math.min(1, (v * .72 - r.top) / (v * .5)));
       const e = p * p * (3 - 2 * p); this.frame(b, e * (b.count - 1)); b.screen.style.opacity = Math.max(0, Math.min(1, (e - .3) / .4));
-      if (p >= 1 && b.frames[b.count - 1]) { b.screen.style.opacity = 1; this.frame(b, b.count - 1); removeEventListener('scroll', this.scrollLid); this.lid = false; }
+      if (p >= 1 && b.frames[b.count - 1]) this.endLid();
     }
     aim(x) { this.target = x * 1.6; this.run(); }
     run() { if (this.raf || calm.matches || this.lid) return; const tick = () => {
@@ -101,7 +113,7 @@
       if (!first && i !== prev) { this.dir = dir; this.swingT = performance.now(); this.run(); }
     }
     sync(restart) {
-      const go = this.seen && !this.paused && !this.hold && !calm.matches && !document.hidden;
+      const go = this.seen && !this.paused && !this.hover && !this.focus && !calm.matches && !document.hidden;
       this.pauseBtn.setAttribute('aria-pressed', this.paused);
       if (go && this.timer && !restart) return;
       clearTimeout(this.timer); this.timer = 0; this.root.classList.remove('playing');
@@ -110,6 +122,11 @@
     }
   }
   const all = scenes.map(s => new Scene(s));
+  const words = () => { const ru = document.documentElement.lang === 'ru';
+    document.querySelectorAll('.pause').forEach(b => b.setAttribute('aria-label', ru ? 'Остановить автоматический показ' : 'Pause the slideshow'));
+    document.querySelectorAll('[role=tablist][data-ru]').forEach(t => t.setAttribute('aria-label', ru ? t.dataset.ru : t.dataset.en));
+    document.querySelectorAll('.flat').forEach(i => { i.alt = (ru ? 'Экран: ' : 'Screen: ') + [...i.parentElement.querySelectorAll('h3 .' + (ru ? 'ru' : 'en'))].map(x => x.textContent).join(''); }); };
+  words(); new MutationObserver(words).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   document.addEventListener('visibilitychange', () => all.forEach(s => s.sync()));
   window.__scenes = all;
-})();
+})().catch(e => { document.documentElement.classList.remove('js'); throw e; });

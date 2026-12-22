@@ -37,7 +37,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .act{position:relative;padding:84px 0 40px;overflow:hidden}
 .act.first{padding-top:20px}
 .act .shell{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;column-gap:20px;position:relative}
-.act.flip .shell{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.act.flip .copy{order:2}.act.flip .tabs{order:3}
+.act.flip .shell{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.act.flip .copy{order:2}.act.flip .bar{order:3}
 .copy{position:relative;z-index:3}
 .act h1{font-size:clamp(42px,5.4vw,78px);letter-spacing:-.035em;margin:10px 0 18px;background:linear-gradient(180deg,#fff 30%,#b9b3e6);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.08em}
 .act h2+.lead{margin-top:16px}
@@ -73,10 +73,11 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .card-scr{display:flex;flex-direction:column;background:radial-gradient(120% 70% at 80% 0,#3b2aa0,#14122e 60%,#0b0b1a);height:100%;padding:110px 34px 60px;color:#fff}
 .card-scr img{width:92px;height:92px;object-fit:contain;filter:none;background:#fff;border-radius:24px;padding:14px}.screen.m .card-scr{justify-content:center}.card-scr .big{font:700 48px/1.05 'Inter Display',Inter;letter-spacing:-.03em;margin-top:26px}
 .card-scr .cap{font-size:21px;line-height:1.35;color:#cbc4f2;margin-top:14px}
-.card-scr ul{list-style:none;padding:0;margin-top:auto;display:grid;gap:12px}.card-scr li{padding:17px 20px;border-radius:20px;background:rgba(255,255,255,.09);font-size:21px;font-weight:600}
+.card-scr ul{list-style:none;padding:0;margin-top:auto;display:grid;gap:12px}.card-scr .stub{font-size:17px;color:#cbc4f2;margin-top:22px}.screen.m .card-scr .stub{font-size:30px;margin-top:60px}.card-scr li{padding:17px 20px;border-radius:20px;background:rgba(255,255,255,.09);font-size:21px;font-weight:600}
 .scr.route{background:#0f0e24}.scr.route svg{width:100%;height:100%}
 
-.tabs{position:relative;z-index:4;display:flex;gap:10px;grid-column:1/-1;margin-top:14px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:6px 2px 14px}
+.bar{position:relative;z-index:4;grid-column:1/-1;display:flex;gap:10px;align-items:center;margin-top:14px}
+.tabs{position:relative;display:flex;gap:10px;min-width:0;align-items:center;overflow-x:auto;scrollbar-width:none;padding:6px 2px 14px}
 .tabs::-webkit-scrollbar{display:none}
 .tab{flex:none;min-height:46px;padding:0 20px;border-radius:14px;border:1px solid var(--line);background:rgba(24,22,52,.6);color:var(--sub);font-weight:500;font-size:15.5px;position:relative;overflow:hidden;transition:color .3s,border-color .3s,background .3s}
 .tab:hover{color:#fff}
@@ -84,7 +85,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .tab i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#d9ccff;transform:scaleX(0);transform-origin:0 0}
 .playing .tab[aria-selected=true] i{animation:bar var(--dwell,6s) linear}
 @keyframes bar{to{transform:scaleX(1)}}
-.pause{flex:none;width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--sub);display:grid;place-items:center}.pause svg{width:16px;height:16px;fill:currentColor}
+.pause{flex:none;margin-bottom:8px;width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--sub);display:grid;place-items:center}.pause svg{width:16px;height:16px;fill:currentColor}
 .pause .pl{display:none}.pause[aria-pressed=true] .pl{display:block}.pause[aria-pressed=true] .pa{display:none}
 
 .act .also{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:26px;align-items:stretch}
@@ -146,13 +147,13 @@ dialog{max-width:100vw;max-height:100dvh;width:100%;height:100%;border:0;backgro
 html{scroll-padding-top:112px}
 .act{padding:64px 0 24px}.act.first{padding-top:26px}
 .act .shell,.act.flip .shell{grid-template-columns:minmax(0,1fr)}
-.copy,.stage{grid-column:1}.act .head{order:0}.act .stage,.act.flip .stage{order:1}.act .tabs,.act.flip .tabs{order:2;margin-top:0}.act .copy{display:contents}.act .panels{order:3;margin-top:8px;border:0;padding-top:4px}
+.copy,.stage{grid-column:1}.act .head{order:0}.act .stage,.act.flip .stage{order:1}.act .bar,.act.flip .bar{order:2;margin-top:0}.act .copy{display:contents}.act .panels{order:3;margin-top:8px;border:0;padding-top:4px}
 .stage.phone{width:calc(100% + 150px);margin:-26px -75px -14px}
 .stage.mac,.act.flip .stage.mac{width:calc(100% + 110px);margin:-10px -55px -10px}
 .act.duo .stage.mac{width:calc(100% + 60px);margin:0 -30px -6px}
 .act .also,.grid,.featured{grid-template-columns:minmax(0,1fr)}.featured{padding:24px}
 .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
-.tabs{margin-left:-20px;margin-right:-20px;padding-left:20px;padding-right:20px}
+.tabs{margin-left:-20px;padding-left:20px;flex:1;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);padding-right:26px}
 .career{padding:70px 0 40px}.section{padding:50px 0}.heading{flex-direction:column;align-items:start;gap:4px}
 .path:before{left:6px}.path li{grid-template-columns:1fr}.path li:before{left:0}.path time,.path div{padding-left:32px}
 .act .buttons .btn{flex:1 1 auto}
@@ -161,3 +162,14 @@ html{scroll-padding-top:112px}
 @media(max-width:430px){.act h1{font-size:43px}.tiles{grid-template-columns:1fr}dialog{padding:60px 8px 70px}#prev,#next{top:auto;bottom:10px}.logo .name{font-size:15px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
 .lay[src*=ribbon-front]{opacity:.8}
+
+/* fallback: without JavaScript, or when the device picture does not load, every case shows its flat screenshot */
+.flat{display:none}
+html:not(.js) .stage,html:not(.js) .bar,.act.nopic .stage{display:none}
+html:not(.js) .flat,.act.nopic .flat{display:block;width:100%;max-width:640px;height:auto;margin-top:18px;border-radius:16px;border:1px solid var(--line)}
+html:not(.js) .flat.tall,.act.nopic .flat.tall{width:210px;border-radius:26px}
+html:not(.js) .act .shell{display:block}html:not(.js) .panels{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:44px 32px}
+html:not(.js) .panel{grid-area:auto;opacity:1;visibility:visible;transform:none}
+@media(prefers-reduced-motion:reduce){.pause{display:none}}
+/* with JavaScript, pictures of a scene start loading only when it is close */
+.js .act:not(.near) .stage>*{display:none}
