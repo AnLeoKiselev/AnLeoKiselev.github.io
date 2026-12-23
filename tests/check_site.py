@@ -35,7 +35,7 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet,
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f'http://127.0.0.1:{srv.server_port}/'
 PAGES = [d + f for d in ('', 'a/', 'b/') for f in ('index.html', 'gazprom-pay.html', 'mercuryo.html', 'sber-id-business.html', 'delivery-dashboard.html')]
-SCENES = (('mobile', 5), ('ai-analytics', 4), ('b2b', 3), ('personal', 3))
+SCENES = (('mobile', 5), ('b2b', 3), ('platform', 2), ('ai-analytics', 3), ('personal', 2))
 CUR = "id=>[...document.querySelectorAll('#'+id+' [role=tab]')].findIndex(t=>t.getAttribute('aria-selected')=='true')"
 
 # ---------- files ----------
@@ -64,7 +64,13 @@ with sync_playwright() as p:
         g.route('**/*', lambda r: r.abort() if not r.request.url.startswith(BASE) or (block and block in r.request.url) else r.continue_())
         g.goto(BASE + url); g.wait_for_timeout(600); return g
 
+    def mode(g, sid):
+        # professional and personal work live in two tabs: open the one that holds this scene
+        m = g.evaluate("id=>{const m=document.getElementById(id).closest('.mode');return m&&!m.getBoundingClientRect().height?m.id:''}", sid)
+        if m: g.locator(f'[data-mode={m}]').click(); g.wait_for_timeout(300)
+
     def center(g, sid):
+        mode(g, sid)
         g.evaluate("id=>document.querySelector('#'+id+' .stage').scrollIntoView({block:'center',behavior:'instant'})", sid); g.wait_for_timeout(450)
 
     # ---------- every page ----------
@@ -103,39 +109,40 @@ with sync_playwright() as p:
         T(f'arrow key moves focus {w}', g.evaluate("document.activeElement.id") == 'mob-t3'); g.keyboard.press('Home'); T(f'Home key {w}', g.evaluate(CUR, 'mobile') == 0)
         g.keyboard.press('Tab'); T(f'focus inside keeps it still {w}', g.evaluate("(()=>{const s=__scenes[0];return s.focus&&s.root.contains(document.activeElement)&&!s.root.classList.contains('playing')})()"))
         g.evaluate("document.querySelector('.logo').focus()"); T(f'focus leaving lets it go on {w}', g.evaluate('!__scenes[0].focus'))
-        center(g, 'mobile'); x, y = g.evaluate("(()=>{const r=document.querySelector('#mobile .stage').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
+        g.wait_for_timeout(1000); center(g, 'mobile'); center(g, 'mobile'); x, y = g.evaluate("(()=>{const r=document.querySelector('#mobile .stage').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
         def drag(cancel=False):
             g.mouse.move(x + 60, y); g.mouse.down()
             if cancel: g.evaluate("dispatchEvent(new PointerEvent('pointercancel'))")
             g.mouse.move(x - 60, y, steps=4); g.mouse.up()
-        was = g.evaluate(CUR, 'mobile'); drag(); T(f'swipe {w}', g.evaluate(CUR, 'mobile') == (was + 1) % 5)
+        was = g.evaluate(CUR, 'mobile'); drag(); g.wait_for_timeout(200); T(f'swipe {w}', g.evaluate(CUR, 'mobile') == (was + 1) % 5)
         was = g.evaluate(CUR, 'mobile'); drag(True); T(f'cancelled swipe does nothing {w}', g.evaluate(CUR, 'mobile') == was)
         T(f'names for screen readers {w}', g.evaluate("""[...document.querySelectorAll('.pause')].every(x=>/[а-я]/.test(x.ariaLabel))&&[...document.querySelectorAll('[role=tablist]')].every(x=>x.getAttribute('aria-label')&&!x.querySelector(':scope>:not([role=tab])'))
           &&[...document.querySelectorAll('[role=tabpanel]')].every(x=>document.getElementById(x.getAttribute('aria-labelledby')))"""))
         T(f'no script errors {w}', not g.errs, g.errs[:3]); g.context.close()
 
     # ---------- reduced motion, at the start and switched while the page is open ----------
-    LID = "(()=>{const s=__scenes[1],b=s.bodies[0];return [b.at,b.count-1,getComputedStyle(b.screen).opacity,s.lid,!!s.raf]})()"
+    LID = "(()=>{const s=__scenes.find(x=>x.root.id=='platform'),b=s.bodies[0];return [b.at,b.count-1,getComputedStyle(b.screen).opacity,s.lid,!!s.raf]})()"
     g = page('index.html?lang=ru', 1440, 900, reduced_motion='reduce'); T('reduced: still', g.evaluate("!document.querySelector('.playing')")); T('reduced: one phone picture only', g.locator('.body3d[data-body=phone] img').count() == 1)
     g.wait_for_timeout(300); T('reduced: laptop is open', g.evaluate(LID)[2] == '1')
-    g.emulate_media(reduced_motion='no-preference'); center(g, 'mobile'); g.mouse.move(1, 1); g.wait_for_timeout(900); T('motion back on: plays again', g.evaluate("__scenes[0].root.classList.contains('playing')")); T('motion back on: other angles load', g.locator('.body3d[data-body=phone] img').count() == 9)
+    g.emulate_media(reduced_motion='no-preference'); center(g, 'mobile'); g.mouse.move(1, 1); g.wait_for_timeout(900); T('motion back on: plays again', g.evaluate("__scenes[0].root.classList.contains('playing')")); T('motion back on: other angles load', g.locator('.body3d[data-body=phone] img').count() == len(glob.glob(f'{ROOT}/img/3d/phone-*.webp')))
     g.context.close()
-    g = page('index.html?lang=ru', 1440, 900); g.evaluate("scrollTo({top:document.querySelector('#ai-analytics .stage').getBoundingClientRect().top+scrollY-innerHeight*.5,behavior:'instant'})"); g.wait_for_timeout(900)
+    g = page('index.html?lang=ru', 1440, 900); mode(g, 'platform'); g.evaluate("scrollTo({top:document.querySelector('#platform .stage').getBoundingClientRect().top+scrollY-innerHeight*.5,behavior:'instant'})"); g.wait_for_timeout(900)
     v = g.evaluate(LID); T('laptop is half open while scrolling', 0 < v[0] < v[1], v); g.screenshot(path=f'{A.out}/{A.browser}-lid.png')
     g.emulate_media(reduced_motion='reduce'); g.wait_for_timeout(200); v = g.evaluate(LID); T('switched to reduced: laptop fully open, nothing runs', v[0] == v[1] and v[2] == '1' and not v[3] and not v[4], v)
     g.evaluate("scrollBy({top:-150,behavior:'instant'})"); g.wait_for_timeout(300); T('switched to reduced: scrolling no longer moves the lid', g.evaluate(LID)[0] == v[1]); T('switched to reduced: autoplay stopped', g.evaluate("!document.querySelector('.playing')"))
-    g.emulate_media(reduced_motion='no-preference'); center(g, 'ai-analytics'); g.locator('#ai-analytics .pause').click(); g.emulate_media(reduced_motion='reduce'); g.wait_for_timeout(100); g.emulate_media(reduced_motion='no-preference'); g.mouse.move(1, 1); g.evaluate('document.activeElement.blur()'); g.wait_for_timeout(300)
-    T("visitor's own pause survives the switch", g.evaluate("__scenes[1].paused&&!__scenes[1].root.classList.contains('playing')")); T('no errors after switching', not g.errs, g.errs[:2]); g.context.close()
+    g.emulate_media(reduced_motion='no-preference'); center(g, 'platform'); g.locator('#platform .pause').click(); g.emulate_media(reduced_motion='reduce'); g.wait_for_timeout(100); g.emulate_media(reduced_motion='no-preference'); g.mouse.move(1, 1); g.evaluate('document.activeElement.blur()'); g.wait_for_timeout(300)
+    T("visitor's own pause survives the switch", g.evaluate("__scenes.find(x=>x.root.id=='platform').paused&&!__scenes.find(x=>x.root.id=='platform').root.classList.contains('playing')")); T('no errors after switching', not g.errs, g.errs[:2]); g.context.close()
 
     # ---------- without JavaScript, with a blocked script, with a missing picture ----------
     READ = "(()=>{const v=e=>e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility=='visible';return [[...document.querySelectorAll('.panel')].filter(v).length,[...document.querySelectorAll('.flat')].filter(v).length,[...document.querySelectorAll('#cases .card')].length,document.querySelector('.stage').getBoundingClientRect().height]})()"
     c = b.new_context(viewport={'width': 1440, 'height': 900}, java_script_enabled=False); g = c.new_page(); g.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else r.abort()); g.goto(BASE + 'index.html')
     T('no JS: all 15 cases are readable', g.locator('.panel >> visible=true').count() == 15, g.locator('.panel >> visible=true').count()); T('no JS: flat screenshots are shown', g.locator('.flat >> visible=true').count() == 13, g.locator('.flat >> visible=true').count())
-    T('no JS: detailed cases are in the page', g.locator('#cases .card').count() == 7, g.locator('#cases .card').count()); T('no JS: empty devices are hidden', g.locator('.stage >> visible=true').count() == 0); g.locator('#mobile').scroll_into_view_if_needed(); g.screenshot(path=f'{A.out}/{A.browser}-nojs.png'); c.close()
+    T('no JS: detailed cases are in the page', g.locator('#cases .card').count() == 8, g.locator('#cases .card').count()); T('no JS: empty devices are hidden', g.locator('.stage >> visible=true').count() == 0); g.locator('#mobile').scroll_into_view_if_needed(); g.screenshot(path=f'{A.out}/{A.browser}-nojs.png'); c.close()
     for what in ('js/scenes.js', 'js/scene-meta.js'):
         g = page('index.html?lang=ru', 390, 844, block=what); v = g.evaluate(READ); T(f'{what} fails: flat page instead', v[0] == 15 and v[1] == 13 and v[3] == 0, v); T(f'{what} fails: no sideways scroll', g.evaluate('document.documentElement.scrollWidth<=innerWidth')); g.context.close()
-    g = page('index.html?lang=ru', 390, 844, block='phone-04.webp'); v = g.evaluate("(()=>{const r=document.getElementById('mobile');return [r.classList.contains('nopic'),r.querySelector('.panel.on .flat').getBoundingClientRect().height>0,r.querySelector('.stage').getBoundingClientRect().height]})()"); T('phone picture fails: screenshot in its place', v[0] and v[1] and v[2] == 0, v)
-    g.locator('#mobile [role=tab]').nth(1).click(); T('phone picture fails: tabs still work', g.evaluate(CUR, 'mobile') == 1); g.context.close()
+    REST = 'phone-%02d.webp' % int((re.search(r'data-start="(\d+)"', open(f'{ROOT}/index.html', encoding='utf-8').read()) or [0, 0])[1])
+    g = page('index.html?lang=ru', 390, 844, block=REST); g.locator('#mobile [role=tab]').nth(1).click(); g.wait_for_timeout(200); v = g.evaluate("(()=>{const r=document.getElementById('mobile');return [r.classList.contains('nopic'),r.querySelector('.panel.on .flat').getBoundingClientRect().height>0,r.querySelector('.stage').getBoundingClientRect().height]})()"); T('phone picture fails: screenshot in its place', v[0] and v[1] and v[2] == 0, v)
+    g.locator('#mobile [role=tab]').nth(2).click(); T('phone picture fails: tabs still work', g.evaluate(CUR, 'mobile') == 2); g.context.close()
 
     # ---------- weight ----------
     for w, h in ((1440, 900), (390, 844)):
@@ -146,9 +153,9 @@ with sync_playwright() as p:
     for name, opt in (('desktop', {'viewport': {'width': 1440, 'height': 900}}), ('iphone', iphone)):
         c = b.new_context(**opt, record_video_dir=f'{A.out}/video', record_video_size=opt['viewport']); g = c.new_page(); g.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else r.abort()); g.goto(BASE + 'index.html?lang=ru'); g.wait_for_timeout(1500)
         for i, (sid, n) in enumerate(SCENES):
-            g.evaluate("id=>document.getElementById(id).scrollIntoView({behavior:'instant'})", sid); g.wait_for_timeout(300); g.evaluate("scrollBy(0,1)"); g.wait_for_timeout(1300); g.screenshot(path=f'{A.out}/{A.browser}-{name}-{i + 1}-{sid}.png')
+            mode(g, sid); g.evaluate("id=>document.getElementById(id).scrollIntoView({behavior:'instant'})", sid); g.wait_for_timeout(300); g.evaluate("scrollBy(0,1)"); g.wait_for_timeout(1300); g.screenshot(path=f'{A.out}/{A.browser}-{name}-{i + 1}-{sid}.png')
             for k in range(1, n): g.locator(f'#{sid} [role=tab]').nth(k).click(); g.wait_for_timeout(1300)
-        for sid in ('career', 'experience', 'contact'): g.evaluate("id=>document.getElementById(id).scrollIntoView({behavior:'instant'})", sid); g.wait_for_timeout(500); g.screenshot(path=f'{A.out}/{A.browser}-{name}-{sid}.png')
+        for sid in ('career', 'experience', 'contact'): mode(g, sid); g.evaluate("id=>document.getElementById(id).scrollIntoView({behavior:'instant'})", sid); g.wait_for_timeout(500); g.screenshot(path=f'{A.out}/{A.browser}-{name}-{sid}.png')
         T(f'{name}: no sideways scroll', g.evaluate('document.documentElement.scrollWidth<=innerWidth')); c.close()
         g.video.save_as(f'{A.out}/{A.browser}-{name}.webm')
     b.close()
