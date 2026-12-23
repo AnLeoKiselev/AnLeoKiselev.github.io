@@ -52,7 +52,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .stage.mac{aspect-ratio:1560/1060;width:122%;margin-left:-11%}
 .act.flip .stage.mac{margin-left:-14%}
 .stage>.lay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;will-change:transform}
-.body3d{position:absolute;pointer-events:none}.body3d img{position:absolute;inset:0;width:100%;height:100%;max-width:none;visibility:hidden}.body3d img.on{visibility:visible}
+.body3d{position:absolute;pointer-events:none}.body3d img{position:absolute;inset:0;width:100%;height:100%;max-width:none;visibility:hidden;transform-origin:0 0}.body3d[data-turn] img{will-change:transform}.body3d img.on{visibility:visible}
 .screen{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:#05050b;visibility:hidden}
 .screen.ready{visibility:visible}
 .screen.p{width:390px;height:842px;border-radius:62px}.screen.m{width:1440px;height:900px;border-radius:14px}
@@ -173,3 +173,27 @@ html:not(.js) .panel{grid-area:auto;opacity:1;visibility:visible;transform:none}
 @media(prefers-reduced-motion:reduce){.pause{display:none}}
 /* with JavaScript, pictures of a scene start loading only when it is close */
 .js .act:not(.near) .stage>*{display:none}
+/* two modes: professional work and personal projects */
+.modes{display:flex;gap:8px;padding-top:4px;padding-bottom:10px}
+.modes a{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 10px;border-radius:14px;border:1px solid var(--line);color:var(--sub);text-decoration:none;font-weight:600;font-size:16px;line-height:1.2}
+.modes a[aria-current]{color:#fff;border-color:#b7a2ff;background:linear-gradient(180deg,rgba(150,125,255,.5),rgba(95,70,220,.4));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 28px rgba(112,86,255,.35)}
+.nav a[hidden]{display:none}
+html.js .mode:not(.cur){display:none}
+.modehead{display:none;font-size:30px;font-weight:700;padding-top:34px}
+html:not(.js) .modehead{display:block}
+.ddcard{margin-top:26px}.act .shell.ddcard{display:block}
+html{scroll-padding-top:150px}
+@media(max-width:920px){html{scroll-padding-top:172px}.modes a{font-size:14px}}
+.wins{list-style:none;padding:0;margin:18px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wins li{border:1px solid var(--line);border-radius:14px;background:var(--glass);padding:9px 12px;font-size:13px;line-height:1.35;color:var(--sub)}
+.wins strong{display:block;font-size:17px;color:var(--ink)}
+.act .actions{margin-top:14px}.actions .btn{padding-top:11px;padding-bottom:11px}
+@media(max-width:700px){.act .actions{flex-wrap:nowrap;gap:8px}.act .actions>*{flex:1 1 0;display:flex;justify-content:center}html:not([lang=ru]) .act .actions>.ru,html[lang=ru] .act .actions>.en{display:none}.actions>span .btn{flex:1}}
+.brief{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:26px 0 34px}
+.brief>div{border:1px solid var(--line);border-radius:18px;background:var(--glass);padding:16px 18px}
+.brief dt{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin-bottom:6px}.brief dd{margin:0;line-height:1.5}
+.brief.small{grid-template-columns:1fr;margin:12px 0 0;gap:8px}
+@media(max-width:700px){.brief{grid-template-columns:1fr}}
+.actions .btn{white-space:nowrap;justify-content:center;align-items:center}
+@media(max-width:700px){.act.first h1,.act h1{font-size:34px;line-height:1.1}.act .who{font-size:15px}}
+@media(min-width:701px){.act.first h1{font-size:clamp(34px,3.5vw,50px);line-height:1.08;margin:10px 0}.act.first .lead{font-size:16px}.act.first .actions{margin-top:14px}.act.first .wins{margin-top:12px}.act.first .wins li{padding:6px 12px}}

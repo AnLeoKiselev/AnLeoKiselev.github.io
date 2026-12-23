@@ -16,6 +16,14 @@
     const m = [(x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w, 0, g / w, (x3 - x0 + k * x3) / h, (y3 - y0 + k * y3) / h, 0, k / h, 0, 0, 1, 0, x0, y0, 0, 1];
     return `matrix3d(${m.map(v => +v.toFixed(8)).join(',')})`;
   }
+  // the homography that carries one quad onto another, so a rendered angle can be nudged to an in-between one
+  function warp(from, to) {
+    const basis = p => { const m = quad(1, 1, p).slice(9, -1).split(',').map(Number); return [m[0], m[4], m[12], m[1], m[5], m[13], m[3], m[7], 1]; };
+    const [a, b, c, d, e, f, g, h, i] = basis(from), t = basis(to);
+    const inv = [e * i - f * h, c * h - b * i, b * f - c * e, f * g - d * i, a * i - c * g, c * d - a * f, d * h - e * g, b * g - a * h, a * e - b * d];
+    const r = [0, 1, 2].flatMap(y => [0, 1, 2].map(x => t[y * 3] * inv[x] + t[y * 3 + 1] * inv[3 + x] + t[y * 3 + 2] * inv[6 + x])), n = v => +(v / r[8]).toFixed(8);
+    return `matrix3d(${[n(r[0]), n(r[3]), 0, n(r[6]), n(r[1]), n(r[4]), 0, n(r[7]), 0, 0, 1, 0, n(r[2]), n(r[5]), 0, 1].join(',')})`;
+  }
   const place = (el, w, h, q, stage) => {
     const W = stage.clientWidth, H = stage.clientHeight;
     el.style.transform = quad(w, h, q.map(([x, y]) => [x * W / 100, y * H / 100]));
@@ -35,6 +43,7 @@
         return b;
       });
       this.tiles = [...root.querySelectorAll('.stage>.tile')];
+      this.turns = this.bodies.some(b => b.el.dataset.turn !== undefined);
       this.tiles.forEach(t => { box(t, META.tiles[t.dataset.tile].box); t.addEventListener('click', () => this.pick(+t.dataset.go)); });
       this.tabs.forEach((t, i) => t.addEventListener('click', () => this.pick(i)));
       root.querySelector('[role=tablist]').addEventListener('keydown', e => {
@@ -49,13 +58,19 @@
       root.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { this.hover = false; this.sync(); this.aim(0); } });
       root.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) { this.focus = true; this.sync(); } });
       root.addEventListener('focusout', e => { if (root.contains(e.relatedTarget)) return; this.focus = false; this.sync(); });
+      // the finger (or a pressed mouse) turns the phone; a turn far enough also changes the case
       let sx = null, sy = 0; this.stage.addEventListener('dragstart', e => e.preventDefault());
-      this.stage.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
-      addEventListener('pointercancel', () => { sx = null; });
-      addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) this.pick((this.cur + (dx < 0 ? 1 : -1) + this.n) % this.n, dx < 0 ? 1 : -1); });
-      this.stage.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || calm.matches) return; const r = this.stage.getBoundingClientRect(); this.aim((e.clientX - r.left) / r.width * 2 - 1); });
+      this.stage.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; if (this.turns) { this.load(); this.wake(); } });
+      const release = () => { sx = null; if (this.held) { this.held = false; this.target = 0; this.run(); } };
+      addEventListener('pointercancel', release);
+      addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; release(); if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) this.pick((this.cur + (dx < 0 ? 1 : -1) + this.n) % this.n, dx < 0 ? 1 : -1, true); });
+      this.stage.addEventListener('pointermove', e => {
+        if (calm.matches) return;
+        if (sx !== null && this.turns) { const dx = e.clientX - sx; if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - sy)) { this.held = true; this.swingT = 0; this.target = Math.max(-9, Math.min(9, dx / this.stage.clientWidth * 24)); this.run(); } }
+        else if (e.pointerType === 'mouse') { const r = this.stage.getBoundingClientRect(); this.aim((e.clientX - r.left) / r.width * 2 - 1); }
+      });
       new ResizeObserver(() => this.layout()).observe(this.stage);
-      new IntersectionObserver(e => { this.seen = e[0].isIntersecting; if (this.seen) this.wake(); this.sync(); }, { threshold: .3 }).observe(this.stage);
+      new IntersectionObserver(e => { this.seen = e[0].isIntersecting; if (this.seen) { if (this.turns) setTimeout(() => this.wake(), 2500); else this.wake(); } this.sync(); }, { threshold: .3 }).observe(this.stage);
       new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); this.load(); } }, { rootMargin: '500px' }).observe(this.stage);
       this.lid = root.dataset.lid !== undefined && !calm.matches && !lean; this.scrollLid = () => this.openLid();
       this.offset = 0; this.swing = 0; this.show(0, 1, true); this.layout();
@@ -76,14 +91,21 @@
     wake() { // the other angles, only when the scene is really on screen
       if (this.awake || calm.matches || lean) return; this.awake = true;
       this.bodies.forEach(b => { if (b.count < 2) return; const base = b.el.dataset.frames;
-        for (let i = 0; i < b.count; i++) if (!b.frames[i]) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = base.replace('#', i); im.onload = () => { if (b.frames[i]) return; b.frames[i] = im; b.el.append(im); if (this.lid) this.openLid(); }; } });
+        for (let i = 0; i < b.count; i++) if (!b.frames[i]) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = base.replace(/#+/, m => String(i).padStart(m.length, '0')); im.decode().then(() => { if (b.frames[i]) return; b.frames[i] = im; b.el.append(im); if (this.lid) this.openLid(); }, () => {}); } });
     }
-    frame(b, i) { // nearest angle that has already loaded
-      let k = Math.max(0, Math.min(b.count - 1, Math.round(i))), s = 0;
+    frame(b, i) { // nearest angle that has already loaded; a turning phone is also warped to the exact angle
+      const want = Math.max(0, Math.min(b.count - 1, i)); let k = Math.round(want), s = 0;
       while (!b.frames[k] && s < b.count) { s++; k = b.frames[k + s] ? k + s : b.frames[k - s] ? k - s : k; if (b.frames[k]) break; }
       if (!b.frames[k]) return;
-      if (b.on !== b.frames[k]) { b.on && b.on.classList.remove('on'); b.on = b.frames[k]; b.on.classList.add('on'); }
-      b.at = k; if (b.screen) { place(b.screen, b.w, b.h, b.m.q[k], this.stage); b.screen.classList.add('ready'); }
+      const im = b.frames[k]; let q = b.screen && b.m.q[k];
+      if (b.el.dataset.turn !== undefined) {
+        const lo = Math.floor(want), hi = Math.ceil(want), f = want - lo;
+        q = b.m.q[lo].map((p, c) => p.map((v, a) => v + (b.m.q[hi][c][a] - v) * f));
+        const W = this.stage.clientWidth, H = this.stage.clientHeight, local = p => p.map(([x, y]) => [(x - b.m.crop[0]) * W / 100, (y - b.m.crop[1]) * H / 100]);
+        im.style.transform = Math.abs(want - k) < .002 ? '' : warp(local(b.m.q[k]), local(q));
+      }
+      if (b.on !== im) { b.on && b.on.classList.remove('on'); b.on = im; im.classList.add('on'); }
+      b.at = want; if (b.screen) { place(b.screen, b.w, b.h, q, this.stage); b.screen.classList.add('ready'); }
     }
     layout() {
       this.bodies.forEach(b => this.frame(b, b.at));
@@ -94,15 +116,16 @@
       const e = p * p * (3 - 2 * p); this.frame(b, e * (b.count - 1)); b.screen.style.opacity = Math.max(0, Math.min(1, (e - .3) / .4));
       if (p >= 1 && b.frames[b.count - 1]) this.endLid();
     }
-    aim(x) { this.target = x * 1.6; this.run(); }
-    run() { if (this.raf || calm.matches || this.lid) return; const tick = () => {
-        this.offset += ((this.target || 0) - this.offset) * .09; let s = 0;
-        if (this.swingT) { const t = (performance.now() - this.swingT) / 950; if (t >= 1) this.swingT = 0; else s = Math.sin(Math.PI * (t * t * (3 - 2 * t))) * 4 * this.dir; }
+    aim(x) { this.target = x * (this.turns ? 4 : 1.6); this.run(); } // in frames: 5° each for the phone
+    run() { if (this.raf || calm.matches || this.lid) return; let last = performance.now(); const tick = now => {
+        const steps = Math.min(4, Math.max(0, now - last) / 16.7); last = now; // the same speed at 30, 60 and 120 Hz
+        this.offset += ((this.target || 0) - this.offset) * (1 - Math.pow(1 - (this.held ? .25 : .09), steps)); let s = 0;
+        if (this.swingT) { const t = (performance.now() - this.swingT) / 1500; if (t >= 1) this.swingT = 0; else s = -Math.sin(Math.PI * (t * t * (3 - 2 * t))) * (this.turns ? 9 : 4) * this.dir; }
         const b = this.bodies.find(b => b.el.dataset.turn !== undefined); if (b) this.frame(b, b.rest + s + this.offset);
-        this.stage.querySelectorAll('[data-depth]').forEach(l => { l.style.transform = `translate3d(${(-(this.offset * +l.dataset.depth) - s * .25 * +l.dataset.depth).toFixed(2)}px,0,0)`; });
+        this.stage.querySelectorAll('[data-depth]').forEach(l => { l.style.transform = `translate3d(${(-(this.offset * .5 + s * .2) * +l.dataset.depth).toFixed(2)}px,0,0)`; });
         this.raf = this.swingT || Math.abs((this.target || 0) - this.offset) > .01 ? requestAnimationFrame(tick) : 0; };
       this.raf = requestAnimationFrame(tick); }
-    pick(i, dir) { this.show(i, dir || (i > this.cur ? 1 : -1)); this.sync(true); }
+    pick(i, dir, byHand) { this.byHand = byHand; this.show(i, dir || (i > this.cur ? 1 : -1)); this.byHand = false; this.sync(true); }
     show(i, dir, first) {
       const prev = this.cur; this.cur = i;
       this.tabs.forEach((t, k) => { t.setAttribute('aria-selected', k === i); t.tabIndex = k === i ? 0 : -1; });
@@ -110,7 +133,7 @@
       this.tiles.forEach(t => t.classList.toggle('on', +t.dataset.go === i));
       this.root.querySelectorAll('.screen').forEach(s => [...s.querySelectorAll('.scr')].forEach((c, k) => { c.classList.toggle('out', dir > 0 ? k === prev && k !== i : false); c.classList.toggle('on', k === i); }));
       const t = this.tabs[i], l = t.parentElement; if (!first) l.scrollTo({ left: t.offsetLeft - (l.clientWidth - t.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' });
-      if (!first && i !== prev) { this.dir = dir; this.swingT = performance.now(); this.run(); }
+      if (!first && i !== prev && !this.byHand) { this.dir = dir; this.swingT = performance.now(); this.run(); }
     }
     sync(restart) {
       const go = this.seen && !this.paused && !this.hover && !this.focus && !calm.matches && !document.hidden;
