@@ -148,7 +148,7 @@
       if (!first && i !== prev && !this.byHand) { this.dir = dir; this.swingT = performance.now(); this.run(); }
     }
     sync(restart) {
-      const go = this.seen && !this.paused && !this.hover && !this.focus && !calm.matches && !document.hidden;
+      const go = this.seen && this.root.dataset.manual === undefined && !this.paused && !this.hover && !this.focus && !calm.matches && !document.hidden;
       this.pauseBtn.setAttribute('aria-pressed', this.paused);
       if (go && this.timer && !restart) return;
       clearTimeout(this.timer); this.timer = 0; this.root.classList.remove('playing'); this.fill?.cancel(); this.fill = null;

@@ -35,7 +35,7 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet,
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f'http://127.0.0.1:{srv.server_port}/'
 PAGES = [d + f for d in ('', 'a/', 'b/') for f in ('index.html', 'gazprom-pay.html', 'mercuryo.html', 'sber-id-business.html', 'delivery-dashboard.html')]
-SCENES = (('mobile', 5), ('b2b', 3), ('platform', 2), ('ai-analytics', 3), ('personal', 2))
+SCENES = (('mobile', 5), ('b2b', 3), ('platform', 2), ('ai-analytics', 4), ('personal', 2))
 CUR = "id=>[...document.querySelectorAll('#'+id+' [role=tab]')].findIndex(t=>t.getAttribute('aria-selected')=='true')"
 
 # ---------- files ----------
@@ -100,15 +100,12 @@ with sync_playwright() as p:
                 g.locator(f'#{sid} [role=tab]').nth(i).click(); g.wait_for_timeout(80)
                 T(f'switch {w} {sid} {i + 1}/{n}', g.evaluate("""([id,i])=>{const r=document.getElementById(id);return r.querySelectorAll('.panel')[i].classList.contains('on')
                   &&r.querySelectorAll('.panel:not([inert])').length==1&&[...r.querySelectorAll('.screen')].every(s=>s.querySelectorAll('.scr')[i].classList.contains('on'))}""", [sid, i]))
+            if sid == 'mobile': T(f'main case has no pause button {w}', not g.locator('#mobile .pause').is_visible()); continue
             box = g.locator(f'#{sid} .pause').bounding_box(); T(f'pause is on screen {w} {sid}', box and box['x'] >= 0 and box['x'] + box['width'] <= w and box['width'] >= 44, box)
         center(g, 'mobile'); g.locator('#mobile [role=tab]').first.click(); g.evaluate('document.activeElement.blur()'); g.mouse.move(1, 1); g.wait_for_timeout(6800)
-        T(f'changes by itself {w}', g.evaluate(CUR, 'mobile') == 1, g.evaluate(CUR, 'mobile'))
-        g.locator('#mobile .pause').click(); g.mouse.move(1, 1); was = g.evaluate(CUR, 'mobile'); g.wait_for_timeout(6800); T(f'pause holds {w}', g.evaluate(CUR, 'mobile') == was)
-        g.locator('#mobile .pause').click()
+        T(f'main case does not change by itself {w}', g.evaluate(CUR, 'mobile') == 0, g.evaluate(CUR, 'mobile'))
         g.locator('#mobile [role=tab]').nth(2).focus(); g.keyboard.press('ArrowRight'); T(f'arrow key {w}', g.evaluate(CUR, 'mobile') == 3)
         T(f'arrow key moves focus {w}', g.evaluate("document.activeElement.id") == 'mob-t3'); g.keyboard.press('Home'); T(f'Home key {w}', g.evaluate(CUR, 'mobile') == 0)
-        g.keyboard.press('Tab'); T(f'focus inside keeps it still {w}', g.evaluate("(()=>{const s=__scenes[0];return s.focus&&s.root.contains(document.activeElement)&&!s.root.classList.contains('playing')})()"))
-        g.evaluate("document.querySelector('.logo').focus()"); T(f'focus leaving lets it go on {w}', g.evaluate('!__scenes[0].focus'))
         g.wait_for_timeout(1000); center(g, 'mobile'); center(g, 'mobile'); x, y = g.evaluate("(()=>{const r=document.querySelector('#mobile .stage').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
         def drag(cancel=False):
             g.mouse.move(x + 60, y); g.mouse.down()
@@ -125,7 +122,7 @@ with sync_playwright() as p:
     LID = "(()=>{const s=__scenes.find(x=>x.root.id=='platform'),b=s.bodies[0];return [b.at,b.count-1,getComputedStyle(b.screen).opacity,s.lid,!!s.raf]})()"
     g = page('index.html?lang=ru', 1440, 900, reduced_motion='reduce'); T('reduced: still', g.evaluate("!document.querySelector('.playing')")); T('reduced: one phone picture only', g.evaluate(ANGLES) == 1)
     g.wait_for_timeout(300); T('reduced: laptop is open', g.evaluate(LID)[2] == '1')
-    g.emulate_media(reduced_motion='no-preference'); center(g, 'mobile'); g.mouse.move(1, 1); g.wait_for_timeout(900); T('motion back on: plays again', g.evaluate("__scenes[0].root.classList.contains('playing')")); T('motion back on: other angles load', g.evaluate(ANGLES) == len(glob.glob(f'{ROOT}/img/3d/phone-*.webp')))
+    g.emulate_media(reduced_motion='no-preference'); center(g, 'mobile'); g.mouse.move(1, 1); g.wait_for_timeout(900); T('motion back on: main case stays manual', g.evaluate("!__scenes[0].root.classList.contains('playing')")); T('motion back on: other angles load', g.evaluate(ANGLES) == len(glob.glob(f'{ROOT}/img/3d/phone-*.webp')))
     g.context.close()
     g = page('index.html?lang=ru', 1440, 900); mode(g, 'platform'); g.evaluate("scrollTo({top:document.querySelector('#platform .stage').getBoundingClientRect().top+scrollY-innerHeight*.5,behavior:'instant'})"); g.wait_for_timeout(900)
     v = g.evaluate(LID); T('laptop is half open while scrolling', 0 < v[0] < v[1], v); g.screenshot(path=f'{A.out}/{A.browser}-lid.png')
@@ -137,10 +134,10 @@ with sync_playwright() as p:
     # ---------- without JavaScript, with a blocked script, with a missing picture ----------
     READ = "(()=>{const v=e=>e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility=='visible';return [[...document.querySelectorAll('.panel')].filter(v).length,[...document.querySelectorAll('.flat')].filter(v).length,[...document.querySelectorAll('#cases .card')].length,document.querySelector('.stage').getBoundingClientRect().height]})()"
     c = b.new_context(viewport={'width': 1440, 'height': 900}, java_script_enabled=False); g = c.new_page(); g.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else r.abort()); g.goto(BASE + 'index.html')
-    T('no JS: all 15 cases are readable', g.locator('.panel >> visible=true').count() == 15, g.locator('.panel >> visible=true').count()); T('no JS: flat screenshots are shown', g.locator('.flat >> visible=true').count() == 13, g.locator('.flat >> visible=true').count())
+    T('no JS: all 16 cases are readable', g.locator('.panel >> visible=true').count() == 16, g.locator('.panel >> visible=true').count()); T('no JS: flat screenshots are shown', g.locator('.flat >> visible=true').count() == 13, g.locator('.flat >> visible=true').count())
     T('no JS: detailed cases are in the page', g.locator('#cases .card').count() == 8, g.locator('#cases .card').count()); T('no JS: empty devices are hidden', g.locator('.stage >> visible=true').count() == 0); g.locator('#mobile').scroll_into_view_if_needed(); g.screenshot(path=f'{A.out}/{A.browser}-nojs.png'); c.close()
     for what in ('js/scenes.js', 'js/scene-meta.js'):
-        g = page('index.html?lang=ru', 390, 844, block=what); v = g.evaluate(READ); T(f'{what} fails: flat page instead', v[0] == 15 and v[1] == 13 and v[3] == 0, v); T(f'{what} fails: no sideways scroll', g.evaluate('document.documentElement.scrollWidth<=innerWidth')); g.context.close()
+        g = page('index.html?lang=ru', 390, 844, block=what); v = g.evaluate(READ); T(f'{what} fails: flat page instead', v[0] == 16 and v[1] == 13 and v[3] == 0, v); T(f'{what} fails: no sideways scroll', g.evaluate('document.documentElement.scrollWidth<=innerWidth')); g.context.close()
     REST = 'phone-%02d.webp' % int((re.search(r'data-start="(\d+)"', open(f'{ROOT}/index.html', encoding='utf-8').read()) or [0, 0])[1])
     g = page('index.html?lang=ru', 390, 844, block=REST); g.locator('#mobile [role=tab]').nth(1).click(); g.wait_for_timeout(200); v = g.evaluate("(()=>{const r=document.getElementById('mobile');return [r.classList.contains('nopic'),r.querySelector('.panel.on .flat').getBoundingClientRect().height>0,r.querySelector('.stage').getBoundingClientRect().height]})()"); T('phone picture fails: screenshot in its place', v[0] and v[1] and v[2] == 0, v)
     g.locator('#mobile [role=tab]').nth(2).click(); T('phone picture fails: tabs still work', g.evaluate(CUR, 'mobile') == 2); g.context.close()

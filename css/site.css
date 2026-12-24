@@ -223,3 +223,5 @@ html:not(.js) .modehead{display:block}
 .brief dt{font-size:14px;font-weight:500;color:var(--lit);margin-bottom:6px}.brief dd{margin:0;line-height:1.5}
 .brief.small{grid-template-columns:1fr;margin:12px 0 0;gap:8px}
 @media(max-width:700px){.brief{grid-template-columns:1fr;margin:28px 0 36px}.brief>div:nth-child(2){border-top:1px solid var(--hair)}}
+
+.pause[hidden]{display:none}
