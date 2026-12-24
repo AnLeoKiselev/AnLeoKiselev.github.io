@@ -121,10 +121,11 @@ with sync_playwright() as p:
         T(f'no script errors {w}', not g.errs, g.errs[:3]); g.context.close()
 
     # ---------- reduced motion, at the start and switched while the page is open ----------
+    ANGLES = '__scenes[0].bodies[0].frames.filter(Boolean).length'
     LID = "(()=>{const s=__scenes.find(x=>x.root.id=='platform'),b=s.bodies[0];return [b.at,b.count-1,getComputedStyle(b.screen).opacity,s.lid,!!s.raf]})()"
-    g = page('index.html?lang=ru', 1440, 900, reduced_motion='reduce'); T('reduced: still', g.evaluate("!document.querySelector('.playing')")); T('reduced: one phone picture only', g.locator('.body3d[data-body=phone] img').count() == 1)
+    g = page('index.html?lang=ru', 1440, 900, reduced_motion='reduce'); T('reduced: still', g.evaluate("!document.querySelector('.playing')")); T('reduced: one phone picture only', g.evaluate(ANGLES) == 1)
     g.wait_for_timeout(300); T('reduced: laptop is open', g.evaluate(LID)[2] == '1')
-    g.emulate_media(reduced_motion='no-preference'); center(g, 'mobile'); g.mouse.move(1, 1); g.wait_for_timeout(900); T('motion back on: plays again', g.evaluate("__scenes[0].root.classList.contains('playing')")); T('motion back on: other angles load', g.locator('.body3d[data-body=phone] img').count() == len(glob.glob(f'{ROOT}/img/3d/phone-*.webp')))
+    g.emulate_media(reduced_motion='no-preference'); center(g, 'mobile'); g.mouse.move(1, 1); g.wait_for_timeout(900); T('motion back on: plays again', g.evaluate("__scenes[0].root.classList.contains('playing')")); T('motion back on: other angles load', g.evaluate(ANGLES) == len(glob.glob(f'{ROOT}/img/3d/phone-*.webp')))
     g.context.close()
     g = page('index.html?lang=ru', 1440, 900); mode(g, 'platform'); g.evaluate("scrollTo({top:document.querySelector('#platform .stage').getBoundingClientRect().top+scrollY-innerHeight*.5,behavior:'instant'})"); g.wait_for_timeout(900)
     v = g.evaluate(LID); T('laptop is half open while scrolling', 0 < v[0] < v[1], v); g.screenshot(path=f'{A.out}/{A.browser}-lid.png')
