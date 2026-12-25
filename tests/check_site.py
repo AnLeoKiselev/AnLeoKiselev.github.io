@@ -34,7 +34,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f'http://127.0.0.1:{srv.server_port}/'
-PAGES = [d + f for d in ('', 'a/', 'b/') for f in ('index.html', 'gazprom-pay.html', 'mercuryo.html', 'sber-id-business.html', 'delivery-dashboard.html')]
+PAGES = [d + f for d in ('', 'a/', 'b/', 'c/') for f in ('index.html', 'gazprom-pay.html', 'mercuryo.html', 'sber-id-business.html', 'delivery-dashboard.html')]
 SCENES = (('mobile', 5), ('b2b', 3), ('platform', 2), ('ai-analytics', 4), ('personal', 2))
 CUR = "id=>[...document.querySelectorAll('#'+id+' [role=tab]')].findIndex(t=>t.getAttribute('aria-selected')=='true')"
 
