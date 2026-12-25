@@ -239,6 +239,7 @@ h2{font-size:clamp(30px,3.2vw,42px)}
 .act.flip .stage{grid-column:1}
 .stage.phone{width:100%;max-width:600px;margin:0 auto}
 .stage.mac{margin-top:-44px;margin-bottom:-30px}
+#mobile .stage{align-self:start;margin-top:-12px}
 #b2b .copy{align-self:start;padding-top:8px}
 }
 @media(min-width:1061px){
