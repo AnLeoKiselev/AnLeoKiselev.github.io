@@ -225,3 +225,26 @@ html:not(.js) .modehead{display:block}
 @media(max-width:700px){.brief{grid-template-columns:1fr;margin:28px 0 36px}.brief>div:nth-child(2){border-top:1px solid var(--hair)}}
 
 .pause[hidden]{display:none}
+/* layout A */
+h1,h2,h3{font-family:Inter,'Inter Fallback',system-ui,sans-serif;font-weight:600;letter-spacing:-.01em;line-height:1.14}
+h2{font-size:clamp(30px,3.2vw,42px)}
+@media(min-width:921px){
+.act{padding:20px 0 12px}
+.act.first{padding-top:24px;padding-bottom:20px}
+.act h1{font-size:clamp(38px,3.63vw,46px);letter-spacing:-.01em;line-height:1.12}
+.act .copy{grid-column:1;grid-row:1}
+.act .stage{grid-column:2;grid-row:1}
+.act .bar{grid-column:1/-1;grid-row:2;margin-top:8px}
+.act.flip .copy{grid-column:2}
+.act.flip .stage{grid-column:1}
+.stage.phone{width:100%;max-width:600px;margin:0 auto}
+.stage.mac{margin-top:-44px;margin-bottom:-30px}
+#b2b .copy{align-self:start;padding-top:8px}
+}
+@media(min-width:1061px){
+/* the switcher sits under the phone, level with the last line of the case text */
+#mobile .shell{align-items:start}
+#mobile .stage{align-self:center;margin-bottom:28px}
+#mobile .bar{grid-column:2;grid-row:1;align-self:end;justify-content:center;margin:0}
+}
+@media(min-width:1061px) and (max-width:1240px){#mobile .tab{padding-inline:12px;font-size:14px}}

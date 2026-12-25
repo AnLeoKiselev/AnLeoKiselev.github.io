@@ -158,6 +158,16 @@
     }
   }
   const all = scenes.map(s => new Scene(s));
+  // wide screens: the phone switcher sits level with the last line of the first case, not below the tallest one
+  const shell = document.querySelector('#mobile .shell'), bar = shell?.querySelector('.bar'), line = shell?.querySelector('.panel p.t');
+  function level() {
+    if (!bar || !line) return;
+    bar.style.marginBottom = '';
+    if (innerWidth <= 1060) return;
+    let y = 0; for (let e = line; e && e !== shell; e = e.offsetParent) y += e.offsetTop;
+    bar.style.marginBottom = Math.max(0, shell.offsetHeight - y - line.offsetHeight - 13) + 'px';
+  }
+  if (shell) { new ResizeObserver(level).observe(shell); addEventListener('resize', level); document.fonts.ready.then(level); }
   const words = () => { const ru = document.documentElement.lang === 'ru';
     document.querySelectorAll('.pause').forEach(b => b.setAttribute('aria-label', ru ? 'Остановить автоматический показ' : 'Pause the slideshow'));
     document.querySelectorAll('[role=tablist][data-ru]').forEach(t => t.setAttribute('aria-label', ru ? t.dataset.ru : t.dataset.en));
