@@ -43,7 +43,7 @@
         b.frames[b.at] = b.frames[0]; if (b.at) delete b.frames[0];
         return b;
       });
-      this.side = root.querySelector('.side'); // a second device that accompanies one of the tabs
+      this.sides = [...root.querySelectorAll('.side')]; // phones that take the laptop's place on one of the tabs
       this.tiles = [...root.querySelectorAll('.stage>.tile')]; this.depth = [...this.stage.querySelectorAll('[data-depth]')];
       this.turns = this.bodies.some(b => b.el.dataset.turn !== undefined);
       this.tiles.forEach(t => { box(t, META.tiles[t.dataset.tile].box); t.addEventListener('click', () => this.pick(+t.dataset.go)); });
@@ -124,7 +124,7 @@
     layout() { // the only place that measures the stage, so moving frames never force a reflow
       this.W = this.stage.clientWidth; this.H = this.stage.clientHeight; if (!this.W) return;
       this.bodies.forEach(b => this.frame(b, b.at)); if (!this.raf && !this.lid) this.settle();
-      if (this.side) { const w = this.side.offsetWidth; place(this.side.querySelector('.sidescr'), 390, 842, META.phone.q[6], w, w); }
+      this.sides.forEach(d => { const w = d.offsetWidth; place(d.querySelector('.sidescr'), 390, 842, META.phone.q[+d.dataset.angle], w, w); });
       this.tiles.forEach(t => place(t.nextElementSibling, 200, 200, META.tiles[t.dataset.tile].q, this.W, this.H));
     }
     openLid() {
@@ -155,7 +155,7 @@
       this.tabs.forEach((t, k) => { t.setAttribute('aria-selected', k === i); t.tabIndex = k === i ? 0 : -1; });
       this.panels.forEach((p, k) => { p.classList.toggle('on', k === i); p.toggleAttribute('inert', k !== i); });
       this.tiles.forEach(t => t.classList.toggle('on', +t.dataset.go === i));
-      this.side?.classList.toggle('on', +this.side.dataset.tab === i);
+      this.sides.forEach(d => d.classList.toggle('on', +d.dataset.tab === i)); this.stage.classList.toggle('phones', this.sides.some(d => +d.dataset.tab === i));
       this.root.querySelectorAll('.screen').forEach(s => [...s.querySelectorAll('.scr')].forEach((c, k) => { c.classList.toggle('out', dir > 0 ? k === prev && k !== i : false); c.classList.toggle('on', k === i); }));
       if (!first && i !== prev && !this.byHand) { this.dir = dir; this.swingT = performance.now(); this.run(); }
     }
