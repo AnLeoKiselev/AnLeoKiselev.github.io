@@ -130,6 +130,10 @@ with sync_playwright() as p:
     g.evaluate("scrollBy({top:-150,behavior:'instant'})"); g.wait_for_timeout(300); T('switched to reduced: scrolling no longer moves the lid', g.evaluate(LID)[0] == v[1]); T('switched to reduced: autoplay stopped', g.evaluate("!document.querySelector('.playing')"))
     g.emulate_media(reduced_motion='no-preference'); center(g, 'platform'); g.locator('#platform .pause').click(); g.emulate_media(reduced_motion='reduce'); g.wait_for_timeout(100); g.emulate_media(reduced_motion='no-preference'); g.mouse.move(1, 1); g.evaluate('document.activeElement.blur()'); g.wait_for_timeout(300)
     T("visitor's own pause survives the switch", g.evaluate("__scenes.find(x=>x.root.id=='platform').paused&&!__scenes.find(x=>x.root.id=='platform').root.classList.contains('playing')")); T('no errors after switching', not g.errs, g.errs[:2]); g.context.close()
+    g = page('index.html?lang=ru', 390, 844); center(g, 'mobile'); g.wait_for_timeout(5000); T('phone sways after it appears', g.evaluate('!!__scenes[0].raf'))
+    g.evaluate('__scenes[0].paused=true;__scenes[0].sync()'); g.wait_for_timeout(4000); T('pause stops the sway', not g.evaluate('__scenes[0].raf'))
+    g.evaluate('__scenes[0].paused=false;__scenes[0].sync()'); g.wait_for_timeout(300); T('sway goes on after the pause', g.evaluate('!!__scenes[0].raf'))
+    g.wait_for_timeout(20000); T('sway ends by itself', not g.evaluate('__scenes[0].raf')); g.context.close()
 
     # ---------- without JavaScript, with a blocked script, with a missing picture ----------
     READ = "(()=>{const v=e=>e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility=='visible';return [[...document.querySelectorAll('.panel')].filter(v).length,[...document.querySelectorAll('.flat')].filter(v).length,[...document.querySelectorAll('#cases .card')].length,document.querySelector('.stage').getBoundingClientRect().height]})()"

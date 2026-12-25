@@ -30,6 +30,8 @@
   };
   const box = (el, c) => { el.style.left = c[0] + '%'; el.style.top = c[1] + '%'; el.style.width = c[2] + '%'; el.style.height = c[3] + '%'; };
 
+  const SWAY = 9000; // one sway there and back, ms
+
   class Scene {
     constructor(root) {
       this.root = root; this.stage = root.querySelector('.stage'); this.tabs = [...root.querySelectorAll('[role=tab]')];
@@ -69,7 +71,7 @@
         else if (e.pointerType === 'mouse') { const r = this.stage.getBoundingClientRect(); this.aim((e.clientX - r.left) / r.width * 2 - 1); }
       });
       new ResizeObserver(() => this.layout()).observe(this.stage);
-      new IntersectionObserver(e => { this.seen = e[0].isIntersecting; if (this.seen) { if (this.turns) setTimeout(() => { this.wake(); this.run(); }, 2500); else this.wake(); } this.sync(); }, { threshold: .3 }).observe(this.stage);
+      new IntersectionObserver(e => { this.seen = e[0].isIntersecting; if (this.seen) { if (this.phase >= SWAY * 2) this.phase = 0; if (this.turns) setTimeout(() => { this.wake(); this.run(); }, 2500); else this.wake(); } this.sync(); }, { threshold: .3 }).observe(this.stage);
       new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); this.load(); } }, { rootMargin: '500px' }).observe(this.stage);
       this.lid = root.dataset.lid !== undefined && !calm.matches && !lean; this.scrollLid = () => this.openLid();
       this.offset = 0; this.swing = 0; this.amp = this.phase = 0; this.show(0, 1, true); this.layout();
@@ -82,7 +84,7 @@
     }
     motion() { // the visitor switched "reduce motion" while the page is open
       if (calm.matches) {
-        this.endLid(); cancelAnimationFrame(this.raf); this.raf = 0; this.swingT = 0; this.offset = this.target = 0;
+        this.endLid(); cancelAnimationFrame(this.raf); this.raf = 0; this.swingT = 0; this.offset = this.target = this.amp = 0;
         this.bodies.forEach(b => this.frame(b, b.rest)); this.settle(); this.depth.forEach(l => { l.style.transform = ''; });
       } else if (this.seen) this.wake();
       this.sync(true);
@@ -128,19 +130,21 @@
       const e = p * p * (3 - 2 * p); this.frame(b, e * (b.count - 1)); b.screen.style.opacity = Math.max(0, Math.min(1, (e - .3) / .4));
       if (p >= 1 && b.frames[b.count - 1]) this.endLid();
     }
-    idle() { return this.turns && this.awake && this.seen && !document.hidden && !calm.matches; } // the phone sways on its own
+    // the phone sways twice after it appears and then rests: an endless sway keeps the processor and battery busy; a pressed pause stops it as well
+    idle() { return this.turns && this.awake && this.seen && !this.paused && this.phase < SWAY * 2 && !document.hidden && !calm.matches; }
     aim(x) { this.target = x * (this.turns ? 4 : 1.6); this.run(); } // in frames: 5° each for the phone
     run() { if (this.raf || calm.matches || this.lid) return; let last = performance.now(); const tick = now => {
         const steps = Math.min(4, Math.max(0, now - last) / 16.7); last = now; // the same speed at 30, 60 and 120 Hz
         this.offset += ((this.target || 0) - this.offset) * (1 - Math.pow(1 - (this.held ? .25 : .09), steps)); let s = 0;
         if (this.swingT) { const t = (performance.now() - this.swingT) / 1500; if (t >= 1) this.swingT = 0; else s = -Math.sin(Math.PI * (t * t * (3 - 2 * t))) * (this.turns ? 9 : 4) * this.dir; }
         let w = 0;
-        if (this.idle()) { // slow sine, about 11° each way; fades out under a finger and back in after it
-          this.amp += ((this.held ? 0 : 1) - this.amp) * (1 - Math.pow(.97, steps)); this.phase += steps * 16.7;
-          w = Math.sin(this.phase / 9000 * 2 * Math.PI) * 2.2 * this.amp; }
+        const sway = this.idle();
+        if (sway || this.amp > .01) { // slow sine, about 11° each way; the last half-swing eases to a stop; fades out under a finger and back in after it
+          this.amp += ((sway && !this.held ? 1 : 0) - this.amp) * (1 - Math.pow(.97, steps)); this.phase = Math.min(SWAY * 2, this.phase + steps * 16.7);
+          w = Math.sin(this.phase / SWAY * 2 * Math.PI) * 2.2 * this.amp * Math.min(1, (SWAY * 2 - this.phase) / (SWAY / 2)); if (this.phase >= SWAY * 2) this.amp = 0; } else this.amp = 0;
         const b = this.bodies.find(b => b.el.dataset.turn !== undefined); if (b) this.frame(b, b.rest + s + this.offset + w);
         this.depth.forEach(l => { l.style.transform = `translate3d(${(-(this.offset * .5 + s * .2) * +l.dataset.depth).toFixed(2)}px,0,0)`; });
-        this.raf = this.idle() || this.swingT || Math.abs((this.target || 0) - this.offset) > .01 ? requestAnimationFrame(tick) : 0; if (!this.raf) this.settle(); };
+        this.raf = this.idle() || this.amp || this.swingT || Math.abs((this.target || 0) - this.offset) > .01 ? requestAnimationFrame(tick) : 0; if (!this.raf) this.settle(); };
       this.raf = requestAnimationFrame(tick); }
     pick(i, dir, byHand) { this.byHand = byHand; this.show(i, dir || (i > this.cur ? 1 : -1)); this.byHand = false; this.sync(true); }
     show(i, dir, first) {
