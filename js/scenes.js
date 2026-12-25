@@ -69,10 +69,10 @@
         else if (e.pointerType === 'mouse') { const r = this.stage.getBoundingClientRect(); this.aim((e.clientX - r.left) / r.width * 2 - 1); }
       });
       new ResizeObserver(() => this.layout()).observe(this.stage);
-      new IntersectionObserver(e => { this.seen = e[0].isIntersecting; if (this.seen) { if (this.turns) setTimeout(() => this.wake(), 2500); else this.wake(); } this.sync(); }, { threshold: .3 }).observe(this.stage);
+      new IntersectionObserver(e => { this.seen = e[0].isIntersecting; if (this.seen) { if (this.turns) setTimeout(() => { this.wake(); this.run(); }, 2500); else this.wake(); } this.sync(); }, { threshold: .3 }).observe(this.stage);
       new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); this.load(); } }, { rootMargin: '500px' }).observe(this.stage);
       this.lid = root.dataset.lid !== undefined && !calm.matches && !lean; this.scrollLid = () => this.openLid();
-      this.offset = 0; this.swing = 0; this.show(0, 1, true); this.layout();
+      this.offset = 0; this.swing = 0; this.amp = this.phase = 0; this.show(0, 1, true); this.layout();
       calm.addEventListener('change', () => this.motion());
     }
     load() { this.root.classList.add('near'); this.layout(); if (this.lid) { this.wake(); this.bodies[0].at = 0; addEventListener('scroll', this.scrollLid, { passive: true }); this.openLid(); } }
@@ -128,14 +128,19 @@
       const e = p * p * (3 - 2 * p); this.frame(b, e * (b.count - 1)); b.screen.style.opacity = Math.max(0, Math.min(1, (e - .3) / .4));
       if (p >= 1 && b.frames[b.count - 1]) this.endLid();
     }
+    idle() { return this.turns && this.awake && this.seen && !document.hidden && !calm.matches; } // the phone sways on its own
     aim(x) { this.target = x * (this.turns ? 4 : 1.6); this.run(); } // in frames: 5° each for the phone
     run() { if (this.raf || calm.matches || this.lid) return; let last = performance.now(); const tick = now => {
         const steps = Math.min(4, Math.max(0, now - last) / 16.7); last = now; // the same speed at 30, 60 and 120 Hz
         this.offset += ((this.target || 0) - this.offset) * (1 - Math.pow(1 - (this.held ? .25 : .09), steps)); let s = 0;
         if (this.swingT) { const t = (performance.now() - this.swingT) / 1500; if (t >= 1) this.swingT = 0; else s = -Math.sin(Math.PI * (t * t * (3 - 2 * t))) * (this.turns ? 9 : 4) * this.dir; }
-        const b = this.bodies.find(b => b.el.dataset.turn !== undefined); if (b) this.frame(b, b.rest + s + this.offset);
+        let w = 0;
+        if (this.idle()) { // slow sine, about 11° each way; fades out under a finger and back in after it
+          this.amp += ((this.held ? 0 : 1) - this.amp) * (1 - Math.pow(.97, steps)); this.phase += steps * 16.7;
+          w = Math.sin(this.phase / 9000 * 2 * Math.PI) * 2.2 * this.amp; }
+        const b = this.bodies.find(b => b.el.dataset.turn !== undefined); if (b) this.frame(b, b.rest + s + this.offset + w);
         this.depth.forEach(l => { l.style.transform = `translate3d(${(-(this.offset * .5 + s * .2) * +l.dataset.depth).toFixed(2)}px,0,0)`; });
-        this.raf = this.swingT || Math.abs((this.target || 0) - this.offset) > .01 ? requestAnimationFrame(tick) : 0; if (!this.raf) this.settle(); };
+        this.raf = this.idle() || this.swingT || Math.abs((this.target || 0) - this.offset) > .01 ? requestAnimationFrame(tick) : 0; if (!this.raf) this.settle(); };
       this.raf = requestAnimationFrame(tick); }
     pick(i, dir, byHand) { this.byHand = byHand; this.show(i, dir || (i > this.cur ? 1 : -1)); this.byHand = false; this.sync(true); }
     show(i, dir, first) {
@@ -150,6 +155,7 @@
     sync(restart) {
       const go = this.seen && this.root.dataset.manual === undefined && !this.paused && !this.hover && !this.focus && !calm.matches && !document.hidden;
       this.pauseBtn.setAttribute('aria-pressed', this.paused);
+      if (this.idle()) this.run();
       if (go && this.timer && !restart) return;
       clearTimeout(this.timer); this.timer = 0; this.root.classList.remove('playing'); this.fill?.cancel(); this.fill = null;
       if (!go) return; this.root.classList.add('playing');
