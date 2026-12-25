@@ -165,7 +165,7 @@
     bar.style.marginBottom = '';
     if (innerWidth <= 1060) return;
     let y = 0; for (let e = line; e && e !== shell; e = e.offsetParent) y += e.offsetTop;
-    bar.style.marginBottom = Math.max(0, shell.offsetHeight - y - line.offsetHeight - 13) + 'px';
+    bar.style.marginBottom = Math.max(0, shell.offsetHeight - y - line.offsetHeight + 4) + 'px';
   }
   if (shell) { new ResizeObserver(level).observe(shell); addEventListener('resize', level); document.fonts.ready.then(level); }
   const words = () => { const ru = document.documentElement.lang === 'ru';

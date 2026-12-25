@@ -244,7 +244,7 @@ h2{font-size:clamp(30px,3.2vw,42px)}
 @media(min-width:1061px){
 /* the switcher sits under the phone, level with the last line of the case text */
 #mobile .shell{align-items:start}
-#mobile .stage{align-self:center;margin-bottom:28px}
+#mobile .stage{align-self:start;margin-top:-12px}
 #mobile .bar{grid-column:2;grid-row:1;align-self:end;justify-content:center;margin:0}
 }
 @media(min-width:1061px) and (max-width:1240px){#mobile .tab{padding-inline:12px;font-size:14px}}
